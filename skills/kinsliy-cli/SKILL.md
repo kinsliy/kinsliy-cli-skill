@@ -1,26 +1,28 @@
 ---
 name: kinsliy-cli
-description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序）。当用户要登录头条号/公众号/小程序、查看账号状态/数据/作品/粉丝/收益，或需要给 kinsliy-cli 新增平台（含“看网站接口新增 CLI”的完整流程，配合 web-api-recon skill）、新增命令时使用。扫码登录一次，之后全是终端命令，不用开浏览器一步步点。
+description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序 / 百家号）。当用户要登录头条号/公众号/小程序/百家号、查看账号状态/数据/作品/粉丝/收益、百家号健康检查与发布动态/文章，或需要给 kinsliy-cli 新增平台（含“看网站接口新增 CLI”的完整流程，配合 web-api-recon skill）、新增命令时使用。扫码登录一次，之后全是终端命令，不用开浏览器一步步点。
 ---
 
 # kinsliy-cli 使用说明（给 AI 看的）
 
 `kinsliy-cli` 把平台账号操作封装成命令行：每个平台是一级命令，
 `kinsliy-cli <平台> <子命令>`。当前支持今日头条（`toutiao`）、微信公众号（`gzh`）、
-微信小程序（`miniapp`）。每个平台都只读、走后台自己的 JSON 接口。
+微信小程序（`miniapp`）、**百家号**（`baijiahao`）。查询类命令只读、走后台自己的 JSON 接口；
+百家号另提供用户明确要求的 `publish-dynamic`（发动态）与 `publish-article`（发文章），发布前自动健康检查、
+只提交一次不自动重试、发布后核实作品。
 
 ## 风控与安全（最高优先级，AI 必须先读）
 
-- **账号安全 > 功能**：只操作用户本人账号、只读；不逆向签名、不拼 cookie、
+- **账号安全 > 功能**：只操作用户本人账号；查询类命令只读，写操作仅限百家号发布命令且必须先通过健康检查；不逆向签名、不拼 cookie、
   不绕过验证码/滑块/设备校验，不把工具当高频爬虫用。
 - **遇到 `RISK_BLOCKED`（或 403/429、验证码、安全验证、操作频繁）立即停下**，
   如实告诉用户并让其在浏览器手动处理；**绝不重试、不循环、不换接口绕行**。
 - **调用纪律**：`status` 一次、`stats --force` 一次即可；不要并发批量调用数据命令；
   二维码截图只发给账号本人扫码，不要转发或复用旧图；等待扫码期间 CLI 不会自动刷新二维码，
   也不会重复发 `qr` 事件/重复截图（始终同一张）；只有用户明确说二维码过期时，才重新运行 `login` 获取新码。
-- **敏感文件**：`~/.kinsliy-cli/profiles/<平台>/session.json`（如 `toutiao`、`gzh`、`miniapp`）
+- **敏感文件**：`~/.kinsliy-cli/profiles/<平台>/session.json`（如 `toutiao`、`gzh`、`miniapp`、`baijiahao`）
   含有效会话 cookie（0600），**永不读取、列出、复制、打印或把内容发给用户**；
-  它只用于 `storageState` 恢复登录。公众号/小程序 `profiles/<平台>/auth.json` 保存登录令牌（0600，
+  它只用于 `storageState` 恢复登录。公众号/小程序/百家号 `profiles/<平台>/auth.json` 保存登录令牌（0600，
   同样永不读取、打印、复制或外传）。浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json`
   同样 0600，空闲 5 分钟自动退出，`toutiao logout` 会一并结束它；账号缓存
   `~/.kinsliy-cli/cache/<平台>-latest.json` 只存业务指标，不含 token。
@@ -28,10 +30,11 @@ description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信
 - **错误脱敏（安全红线）**：任何错误信息、日志、给用户的回复都**不得包含 cookie / token / ticket / sid /
   带 token 的 URL**；CLI 已内置脱敏，AI 也不要尝试读取或复述 `session.json` / `auth.json` 内容。
 - **取数模式**：头条默认走真实已登录浏览器会话内同源 fetch，`--pure-api` 可切纯 API；
-  公众号 / 小程序同样走真实浏览器上下文内同源 fetch（真实浏览器网络栈，自动继承系统代理/证书与登录 cookie）：
+  公众号 / 小程序 / 百家号同样走真实浏览器上下文内同源 fetch（真实浏览器网络栈，自动继承系统代理/证书与登录 cookie）：
   用 `auth.json` 里的 token 在**本地同源空白页**内请求后台数据接口，**不请求后台首页、不用 apiRequestContext 直连**；
   旧登录态没有 token 时，用浏览器访问一次登录入口，首个响应提交即从地址栏 URL 取 token（保存后复用），
-  随后立刻切到本地空白页，不加载首页 DOM/静态资源。
+  随后立刻切到本地空白页，不加载首页 DOM/静态资源。百家号新登录会话先经 passport `stoken` JSONP 握手
+  换取百家号会话 cookie，再从 `/builder/rc/home` 页面脚本取 `token`（保存 `auth.json` 后复用）。
   页面内 fetch 单次 10 秒超时，仅网络/超时类错误重试 1 次；403/429、验证码、安全验证等风控信号立即
   `RISK_BLOCKED`，绝不重试。两种方式都遵守风控停止规则；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
 
@@ -93,6 +96,21 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli miniapp uv [--json] [--force]` | 昨日访问人数（UV） |
 | `kinsliy-cli miniapp users [--json] [--force]` | 累计用户数 |
 
+### 百家号（baijiahao，真实浏览器会话内同源接口取数）
+
+| 命令 | 作用 |
+|---|---|
+| `kinsliy-cli baijiahao login [--wait 秒] [--json]` | 扫码登录（手机百度 App 扫码并确认） |
+| `kinsliy-cli baijiahao logout [--purge-profile]` | 退出登录 / 删除本机凭据 |
+| `kinsliy-cli baijiahao status [--json]` | 登录状态与百家号昵称 |
+| `kinsliy-cli baijiahao stats [--json] [--force] [--ttl 秒]` | 总览：粉丝数/阅读量/昨日收益/本月收益（当前账号无明细子端，先用首页总览） |
+| `kinsliy-cli baijiahao works [--json] [--limit 条数]` | 近期作品（图文/动态）及状态、阅读、互动数据 |
+| `kinsliy-cli baijiahao fans [--json] [--force]` | 粉丝数 |
+| `kinsliy-cli baijiahao income [--json] [--force]` | 昨日收益 / 本月收益 |
+| `kinsliy-cli baijiahao health [--json]` | 信用分/警告/权益 + 发布前健康检查（账号状态、近期作品审核异常） |
+| `kinsliy-cli baijiahao publish-dynamic --content <文案> --image <图> [--topic 话题]... [--ai-declare] [--dry-run] [--json]` | 发动态：文案 + 1~9 图 + 话题（未传时自动从 `#话题#` 解析）+ AI 创作声明；发布前健康检查、只提交一次、发布后核实 |
+| `kinsliy-cli baijiahao publish-article --title <标题≤20字> --content <正文> --image <图>... [--cover 图] [--abstract 摘要] [--topic 话题]... [--category ID] [--ai-declare] [--draft] [--dry-run] [--json]` | 发文章：标题 ≤20 字 + 正文（纯文本/HTML/`--content-file`）+ 2~3 图 + 封面（默认首图）；`--draft` 只存草稿；发布前健康检查、只提交一次、发布后核实 |
+
 ### 通用命令
 
 | 命令 | 作用 |
@@ -111,7 +129,7 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 
 ## JSON 输出契约（AI 调用一律加 --json）
 
-所有命令都支持 `--json`（help/version/doctor/platforms/config 以及 toutiao / gzh / miniapp
+所有命令都支持 `--json`（help/version/doctor/platforms/config 以及 toutiao / gzh / miniapp / baijiahao
 全部子命令；completion 输出脚本本身，`completion bash --json` 返回信封里带 script）。
 统一信封结构，字段名英文且稳定：
 
@@ -147,10 +165,11 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 5. 登录成功后必须验证再汇报：跑 `toutiao status --json` 确认账号名，
    再跑 `toutiao stats --json --force` 确认能取到数据。两步都通才算登录完成。
 6. 超时（退出码 4）就把情况告诉用户，问用户是否重新出码；不要自己连着重试。
-7. 其它平台流程完全一致：把 `toutiao` 换成 `gzh` 或 `miniapp` 即可。
+7. 其它平台流程完全一致：把 `toutiao` 换成 `gzh`、`miniapp` 或 `baijiahao` 即可。
    - `gzh` 扫码时手机上必须选**公众号**账号，`miniapp` 必须选**小程序**账号；选错会返回
      `ACCOUNT_TYPE_MISMATCH`（退出码 1），不要重试，问清用户后重新 `login` 并选对账号类型。
-   - 公众号 / 小程序登录成功后会自动删除本次二维码截图；超时则保留截图供用户继续扫，但同样不要重复运行 login。
+   - `baijiahao` 用**手机百度 App**扫码并在手机弹窗点“确认登录”；扫码后新会话需经 `stoken` 握手换取百家号令牌（CLI 自动重试等待，最多约 60 秒）。
+   - 公众号 / 小程序 / 百家号登录成功后会自动删除本次二维码截图；超时则保留截图供用户继续扫，但同样不要重复运行 login。
 
 ## 安全红线（与开头「风控与安全」一致）
 
@@ -158,6 +177,7 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
   含有效会话 cookie（0600），**永不读取、列出、复制、打印或把内容发给用户**；
   只用于 `storageState` 恢复登录态（浏览器会话或 `--pure-api` 上下文）。
 - 只操作用户自己的账号；登录、验证码、安全验证失败时停下来问用户，不重试轰炸、不绕过验证。
+- 百家号发布属于对外可见操作：发布前必须用户明确要求，先看 `health`，`--dry-run` 预检，发布只提交一次、不自动重试；测试发布后及时用模块清理接口删除测试内容。
 - 汇报数据以命令 JSON 输出为准；取不到就如实说取不到，不编数字，不把 `null` 当 `0`。
 - 二维码截图只发给账号本人扫码，不转发、不复用旧图；缓存数据不发送到无关位置。
 
@@ -199,7 +219,7 @@ AI 执行顺序：
 
 ### 红线
 
-- 数据只走后台同源只读 JSON 接口，**不解析 DOM/文案取数**；不加写操作（发布/删除/私信）。
+- 数据只走后台同源只读 JSON 接口，**不解析 DOM/文案取数**；默认只加只读命令，写操作（如百家号发布）仅在用户明确要求时提供，并强制健康检查、只提交一次、不自动重试、发布后核实。
 - 不逆向签名/指纹、不伪造 cookie/UA、不绕过验证码；实测去掉的 `fingerprint` 等可选参数不要带。
 - 403/429、验证码、安全验证、操作频繁、`ret != 0` → `RISK_BLOCKED` 立即停止，不重试不换接口。
 - 接口拿不到的指标就在契约里写「拿不到」，不用 DOM 兜底、不返回 0 冒充。
@@ -210,10 +230,10 @@ AI 执行顺序：
 
 ### 1. 命令命名与注册
 
-- 平台 id 用小写短名（如 `toutiao`、`gzh`、`miniapp`），命令固定为
-  `kinsliy-cli <平台> <子命令>`；只加只读命令，不加发布/删除/私信等写操作。
+- 平台 id 用小写短名（如 `toutiao`、`gzh`、`miniapp`、`baijiahao`），命令固定为
+  `kinsliy-cli <平台> <子命令>`；默认只加只读命令，写操作（发布等）仅在用户明确要求时提供，并强制健康检查、只提交一次、不自动重试、发布后核实。
 - 统一子命令：`login`、`logout`、`status`、`stats` 必须有；平台特有指标再另加短名
-  （如 `works`、`fans`、`income`、`reads`、`uv`、`users`）。`stats` 返回该平台核心指标全集。
+  （如 `works`、`fans`、`income`、`reads`、`uv`、`users`、`health`、`publish-dynamic`、`publish-article`）。`stats` 返回该平台核心指标全集。
 - 在 `lib/cli.js` 同步注册：`PLATFORMS`（`platforms --json`）、`TOP_COMMANDS`、平台 `HELP` 与
   每级 `--help` 文案、命令分发、`help --json`、bash/zsh/fish `completion`、`doctor`/`config`
   的 session 路径（只给路径与是否存在，绝不读内容）。漏一处都算没加完。
