@@ -2,7 +2,8 @@
 
 `kinsliy-cli` 的配套 AI skill（中文）。装上后，AI 就能用命令行操作平台账号
 （今日头条 `toutiao` / 微信公众号 `gzh` / 微信小程序 `miniapp`），扫码登录一次，
-之后全是终端命令；也包含给 CLI 新增平台 / 新增命令的开发规范。
+之后全是终端命令；也包含「网站接口新增 CLI 平台」模块与开发规范
+（配合 `web-api-recon` skill：抓包找接口 → 写契约 → 实现平台 → 自检交付）。
 
 ## 风控与安全（第一优先级）
 
@@ -22,6 +23,12 @@
 ```bash
 npm i -g kinsliy-cli                                            # 1. CLI 本体（需要 Node >= 18）
 npx skills add kinsliy/kinsliy-cli-skill --skill kinsliy-cli -g # 2. 本 skill 装到你的 AI 工具
+```
+
+要给 kinsliy-cli 新增平台（网站接口 → CLI）时，再装一个勘察 skill：
+
+```bash
+npx skills add kinsliy/kinsliy-cli-skill --skill web-api-recon -g  # 用 ego-browser 抓包找接口、核对字段口径
 ```
 
 - 浏览器优先用本机已装的 Google Chrome / Microsoft Edge，通常**无需**下载 Chromium；
@@ -63,5 +70,9 @@ AI 调用一律加 `--json`，先看 `ok` 和 `error.code`，再读 `data`；取
 
 - `skills/kinsliy-cli/SKILL.md`：中文 skill 正文（风控与安全最高优先级、安装检查、三平台命令表、
   登录流程、`--json` 与退出码约定、安全红线、常见问题）。
-- 同一文件末尾的「新增平台 / 新增命令的开发规范」：命名与注册、模块接口契约、按站点登录适配点、
-  取数与风控红线、新增子命令步骤、提交前自检清单。
+- `skills/kinsliy-cli/references/add-platform.md`：「网站接口新增 CLI 平台」模块完整手册
+  （`web-api-recon` 安装与用法、阶段 A 勘察 → 阶段 B 实现 → 阶段 C 自检交付、产物清单、常见卡点）。
+- 同一文件（SKILL.md）里的「模块：网站接口新增 CLI 平台」入口 +「新增平台 / 新增命令的开发规范」：
+  命名与注册、模块接口契约、按站点登录适配点、取数与风控红线、新增子命令步骤、提交前自检清单。
+- `skills/web-api-recon/`：接口勘察 skill（ego-browser 抓包 / 重放 / 字段契约模板 / 抓包与重放脚本），
+  可单独安装：`npx skills add kinsliy/kinsliy-cli-skill --skill web-api-recon -g`。
