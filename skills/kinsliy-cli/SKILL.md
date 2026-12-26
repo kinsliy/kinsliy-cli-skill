@@ -1,22 +1,27 @@
 ---
 name: kinsliy-cli
-description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序 / 百家号）。当用户要登录头条号/公众号/小程序/百家号、查看账号状态/数据/作品/粉丝/收益、公众号草稿/小绿书贴图（管理员扫码确认，只存草稿不自动发）、百家号健康检查与发布动态/文章，或需要给 kinsliy-cli 新增平台（含“看网站接口新增 CLI”的完整流程，配合 web-api-recon skill）、新增命令时使用。扫码登录一次，之后全是终端命令，不用开浏览器一步步点。
+description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序 / 百家号 / YouTube）。当用户要登录头条号/公众号/小程序/百家号/YouTube、查看账号状态/数据/作品/粉丝/收益、头条健康/资料/资料修改/评论/发布微头条与图文文章、公众号草稿/小绿书贴图（管理员扫码确认，只存草稿不自动发）、百家号健康检查与发布动态/文章、YouTube 浏览器普通登录只读/视频列表/视频上传（仅 --oauth，默认不公开、断点续传、不重复上传）/频道资料查询更新，或需要给 kinsliy-cli 新增平台（含“看网站接口新增 CLI”的完整流程，配合 web-api-recon skill）、新增命令时使用。扫码或浏览器登录一次，之后全是终端命令。
 ---
 
 # kinsliy-cli 使用说明（给 AI 看的）
 
 `kinsliy-cli` 把平台账号操作封装成命令行：每个平台是一级命令，
 `kinsliy-cli <平台> <子命令>`。当前支持今日头条（`toutiao`）、微信公众号（`gzh`）、
-微信小程序（`miniapp`）、**百家号**（`baijiahao`）。查询类命令只读、走后台自己的 JSON 接口；
-百家号另提供用户明确要求的 `publish-dynamic`（发动态）与 `publish-article`（发文章），发布前自动健康检查、
-只提交一次不自动重试、发布后核实作品。
-公众号提供 `draft`（只存图文草稿）与 `publish-pic`（小绿书贴图：先存草稿，再走到管理员扫码确认并截图交用户扫码；
-平台未要求扫码时拦截发表请求，**绝不自动发表**）。
+微信小程序（`miniapp`）、**百家号**（`baijiahao`）、**YouTube**（`youtube`）。头条/公众号/小程序/百家号走扫码登录与后台同源 JSON 接口；
+百家号另提供用户明确要求的 `publish-dynamic`（发动态）、`publish-article`（发文章）与 `delete`（单条删除），发布前自动健康检查、
+只提交一次不自动重试、发布后核实作品。公众号提供 `draft`（只存图文草稿）与 `publish-pic`（小绿书贴图：先存草稿，再走到管理员扫码确认并截图交用户扫码；
+平台未要求扫码时拦截发表请求，**绝不自动发表**）。**YouTube 默认是浏览器普通登录只读**：`youtube login` 打开本机 Chrome 的 YouTube Studio
+登录页，用户用 Google 账号正常登录（无需 Google Cloud/OAuth 客户端），保存本机浏览器会话；
+`status/stats/works/profile` 从 YouTube Studio 同源只读接口取数。旧官方 OAuth 路径保留给上传、资料更新和 `--oauth` 兼容：
+先 `youtube login --oauth`（需用户自备 OAuth 客户端，`setup` 向导仅此模式需要）；上传默认不公开（`unlisted`），
+只有 `--public` 才公开，支持断点续传与重复运行不重复上传；`profile` 更新需 `--confirm` 且仅 `--oauth` 模式支持。
 
 ## 风控与安全（最高优先级，AI 必须先读）
 
-- **账号安全 > 功能**：只操作用户本人账号；查询类命令只读，写操作仅限百家号发布命令（须先通过健康检查）与公众号 `draft` / `publish-pic`；不逆向签名、不拼 cookie、
-  不绕过验证码/滑块/设备校验，不把工具当高频爬虫用。
+- **账号安全 > 功能**：只操作用户本人账号；查询类命令只读，写操作仅限头条 `publish-micro` / `publish-article`（发布前健康+防重复检查、只提交一次、列表核实）与 `profile-update`（默认预览，`--confirm` 才保存）、
+  百家号发布命令（必须先通过健康检查）与单条 `delete --type article|dynamic --confirm`、公众号 `draft` / `publish-pic` 以及
+  YouTube `upload`（上传视频，默认 `unlisted`，只有用户明确要求公开时才加 `--public`）与 `profile` 更新（必须加 `--confirm`）；
+  不逆向签名、不拼 cookie、不绕过验证码/滑块/设备校验，不把工具当高频爬虫用。
 - **公众号红线**：公众号非真人自动化是封号红线——**发布只存草稿不自动发，扫码确认交用户**。
   `gzh draft` 只保存草稿，由用户在公众号 App/后台草稿箱手动发表；
   `gzh publish-pic` 先存草稿，再点「发表」到管理员扫码确认：出现扫码弹窗时把截图发给用户，**必须由账号管理员本人用微信扫码确认**，
@@ -34,7 +39,11 @@ description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信
   同样永不读取、打印、复制或外传）。浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json`
   同样 0600，空闲 5 分钟自动退出，`toutiao logout` 会一并结束它；账号缓存
   `~/.kinsliy-cli/cache/<平台>-latest.json` 只存业务指标，不含 token。
-  怀疑泄露时执行对应平台的 `logout --purge-profile` 并让用户在平台改密码。
+  **YouTube** 默认的 `profiles/youtube/session.json`（浏览器登录 storageState，0600）同样永不读取/打印/外传；
+  `--oauth` 模式的 `oauth.json`（Google `accessToken`/`refreshToken` 与 client 信息，0600）、
+  `client.json`（用户自备 OAuth 客户端，0600）、`uploads.json`（上传记账）与 `upload-sessions/`（未完成上传会话）
+  同样**永不读取、打印、复制或外传**；OAuth 客户端由用户自备，CLI 不内置任何 client_secret。
+  怀疑泄露时执行对应平台的 `logout --purge-profile` 并让用户在平台改密码（YouTube 同时去 Google 账号撤销授权）。
 - **错误脱敏（安全红线）**：任何错误信息、日志、给用户的回复都**不得包含 cookie / token / ticket / sid /
   带 token 的 URL**；CLI 已内置脱敏，AI 也不要尝试读取或复述 `session.json` / `auth.json` 内容。
 - **取数模式**：头条默认走真实已登录浏览器会话内同源 fetch，`--pure-api` 可切纯 API；
@@ -45,6 +54,13 @@ description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信
   换取百家号会话 cookie，再从 `/builder/rc/home` 页面脚本取 `token`（保存 `auth.json` 后复用）。
   页面内 fetch 单次 10 秒超时，仅网络/超时类错误重试 1 次；403/429、验证码、安全验证等风控信号立即
   `RISK_BLOCKED`，绝不重试。两种方式都遵守风控停止规则；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
+- **YouTube 默认浏览器只读**：复用用户亲自登录的 Studio 同源只读接口（`creator/get_creator_channels`、
+  `creator/list_creator_videos`、频道 About 的 `ytInitialData`），串行 ≥250ms，401 清除本机会话并返回 NEED_LOGIN，
+  403/429 → RISK_BLOCKED；页面内使用 Studio 自己的 SAPISIDHASH 和 cookie，不绕过验证码/两步验证。浏览器只读接口不是公开
+  Data API，可能随 Studio 改版失效。`--oauth` 才走 Google 官方 OAuth 2.0 + YouTube Data API v3；
+  串行请求 ≥250ms；写接口（建上传会话/设封面/横幅/频道更新）只提交一次，仅 401 自动刷新令牌后重试一次；
+  403/429 配额或频率限制 → `RISK_BLOCKED` 立即停止，不重试；需要代理时由用户设置 `https_proxy` 环境变量。
+  YouTube 官方 API **不支持**修改频道主名称与头像，命令会返回 `UNSUPPORTED`，如实告诉用户去 YouTube Studio 手动改，不要谎称成功。
 
 ## 第一步：检查安装
 
@@ -78,9 +94,22 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli toutiao logout [--purge-profile]` | 退出登录；加 `--purge-profile` 删除本机登录 profile |
 | `kinsliy-cli toutiao status [--json]` | 登录状态与账号名 |
 | `kinsliy-cli toutiao stats [--json] [--force]` | 账号数据：展现/阅读/粉丝/收益等 |
-| `kinsliy-cli toutiao works [--json] [--limit 条数]` | 近期作品及单篇数据 |
+| `kinsliy-cli toutiao works [--json] [--limit 条数] [--since YYYY-MM-DD] [--type all\|1\|3]` | 作品列表及单篇数据（默认合并图文+微头条，按发布时间倒序；`--since` 按发布日期过滤；`--type 1` 只要图文、`3` 只要微头条） |
 | `kinsliy-cli toutiao fans [--json]` | 粉丝数 |
 | `kinsliy-cli toutiao income [--json]` | 收益（元） |
+| `kinsliy-cli toutiao profile [--json]` | 账号资料：名字/头像/简介/分类 ID/粉丝/所在地/创作天数（只读） |
+| `kinsliy-cli toutiao profile-update --description <≤70字简介> [--category <分类名>] [--confirm] [--json]` | 改简介/内容分类（低频，平台限每月次数）：**默认只预览当前值/目标值/剩余修改次数**，加 `--confirm` 才在官方账号设置页点保存；分类名如 生活/美食/情感/职场/三农 |
+| `kinsliy-cli toutiao health [--json]` | 账号健康：信用分/违规记录/低质标记/创作者等级与升级进度/权益/微头条与文章发布限制（只读） |
+| `kinsliy-cli toutiao comments [--json] [--limit 条数] [--offset 偏移]` | 评论列表（只读，不提供自动回复/删除，防风控） |
+| `kinsliy-cli toutiao publish-micro (--text 文案 [--image 图] [--topic 话题] \| --pack 目录) [--ai] [--first] [--dry-run] [--allow-duplicate] [--json]` | 发微头条：文案 + 1 图（可选）+ 话题（自动补 `#话题#`）+ 作品声明（`--ai` 引用AI / `--first` 头条首发）。发布前先查健康（违规/低质/信用分/发布限制，不过就停并报 `RISK_BLOCKED`）和同内容重复（`DUPLICATE`）；真实浏览器填官方发布页，**只点一次「发布」**，用作品列表接口核实到新作品才返回 `verified:true` |
+| `kinsliy-cli toutiao publish-article --title <2~30字> --text <正文> --image 图 --image 图 [--cover 图] [--topic 话题] [--ai] [--first] [--dry-run] [--allow-duplicate] [--json]` | 发图文文章：标题 + 正文（或 `--text-file`）+ 2~3 张配图（官方工具栏图片抽屉上传）+ 单图封面（自动取第一张正文图，`--cover` 把指定图排第一）+ AI声明/首发；发布前健康+同标题重复检查，进页清旧草稿后点一次「预览并发布」进入预览态、再点一次「确认发布」真正提交，按图文作品列表 + 作品管理页（覆盖「审核中」）核实 `verified:true`。`--pack 目录` 可用 `title.txt`/`text.txt`/`images/` |
+
+头条发布注意：
+- 先 `--dry-run` 验证填写（不提交），再正式发；正式发布只提交一次，不重试。
+- 返回 `verified:false`（已点过发布但列表暂未核实）时，**绝对不要立刻重跑发布**，先 `toutiao works --limit 5` 或到后台确认。
+- 报 `RISK_BLOCKED`（账号健康/发布受限/风控提示）时停止，不要换着花样重试。
+- 新发出的图文可能处于「审核中」（审核通过后自动变为已发布）；报错带 `stage: "draft"` 表示页面旧草稿清不掉、为防止混入旧内容主动停止，需人工到发布页清草稿后再试。
+- 发布走真实浏览器官方发布页（Playwright 填表），不逆向签名、不直接拼发布请求；`--pure-api` 只影响只读接口取数。
 
 ### 微信公众号（gzh，真实浏览器会话内同源接口取数）
 
@@ -124,6 +153,26 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli baijiahao health [--json]` | 信用分/警告/权益 + 发布前健康检查（账号状态、近期作品审核异常） |
 | `kinsliy-cli baijiahao publish-dynamic --content <文案> --image <图> [--topic 话题]... [--ai-declare] [--dry-run] [--json]` | 发动态：文案 + 1~9 图 + 话题（未传时自动从 `#话题#` 解析）+ AI 创作声明；发布前健康检查、只提交一次、发布后核实 |
 | `kinsliy-cli baijiahao publish-article --title <标题≤20字> --content <正文> --image <图>... [--cover 图] [--abstract 摘要] [--topic 话题]... [--category ID] [--ai-declare] [--draft] [--dry-run] [--json]` | 发文章：标题 ≤20 字 + 正文（纯文本/HTML/`--content-file`）+ 2~3 图 + 封面（默认首图）；`--draft` 只存草稿；发布前健康检查、只提交一次、发布后核实 |
+| `kinsliy-cli baijiahao delete <作品ID> --type article\|dynamic --confirm [--json]` | 单条删除：`article` = 图文/文章/草稿，`dynamic` = 动态；默认只预览（`CONFIRM_REQUIRED` 退出码 2），加 `--confirm` 才调用对应删除接口；只提交一次不自动重试，之后查作品列表核实（`deleted/verified/listed_before/listed_after`）。`verified=false` 不要立刻重跑删除，先到后台确认 |
+
+### YouTube（youtube，默认浏览器普通登录只读；上传/改资料/旧 OAuth 用 `--oauth`）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli youtube login [--wait 秒] [--relogin] [--json]` | **默认浏览器登录（只读）**：打开本机 Chrome 的 YouTube Studio 登录页，用户用 Google 账号正常登录（验证码/两步验证由用户完成）；stderr 发 `browser_opened` / `logged_in` / `need_login`，成功后保存 `profiles/youtube/session.json`（0600）。不需要 Google Cloud/OAuth 客户端 |
+| `kinsliy-cli youtube logout [--oauth] [--purge-profile] [--json]` | 默认清除浏览器会话（不退出 Chrome 的 Google 账号）；`--oauth` 清官方令牌；`--purge-profile` 删除整个 `profiles/youtube` |
+| `kinsliy-cli youtube status [--json] [--oauth]` | 默认验证浏览器会话并返回频道名/频道 ID/handle/`readonly:true`/`authMode:"browser"`（未登录退出码 4） |
+| `kinsliy-cli youtube stats [--json] [--force] [--ttl 秒] [--oauth]` | 默认 Studio `get_creator_channels`：订阅者 / 总观看（含 Shorts）/ 公开视频数；`shorts_views` 浏览器模式固定 `null` 并带 warning（非 0） |
+| `kinsliy-cli youtube works [--json] [--limit 条数] [--id <视频ID或链接>] [--oauth]` | 默认 Studio `list_creator_videos`：上传列表（含 Shorts、私有/不公开/草稿，默认 20 最大 500）或 `--id` 在最近 500 条上传中查单条；`--id` 不在范围内返回 `VIDEO_NOT_FOUND` |
+| `kinsliy-cli youtube profile [--json]` | 默认浏览器只读：Studio 统计 + 频道 About 页 `ytInitialData` 的 title/description/avatar/banner/keywords/country；`defaultLanguage` 暂为 `null` |
+| `kinsliy-cli youtube upload ... [--dry-run]` | **仅 `--oauth` 官方 API 模式**（先 `youtube login --oauth`）。浏览器只读会话跳过上传会报 `BROWSER_READONLY`；`--dry-run` 仍可在本地预检。上传规则同旧版：默认 `unlisted`、断点续传、SHA-256 幂等 |
+| `kinsliy-cli youtube setup ...` | **仅 `--oauth` 旧模式**的一次性配置向导：Google Cloud 建项目/启用 Data API v3/同意屏幕 In production/TV 客户端；浏览器只读模式不需要 |
+| `kinsliy-cli youtube login --oauth [--readonly] [--wait 秒] [--relogin] [--json]` | 旧官方 OAuth 设备码/loopback 登录；仅上传/资料更新/兼容旧会话时使用。`--readonly` 为旧 OAuth 只读 scope |
+| `kinsliy-cli youtube profile --description 简介 ... [--dry-run] [--confirm] [--json]` | 更新频道资料：**仅 `--oauth`**，必须先 `youtube login --oauth`；需用户明确确认后加 `--confirm`，更新后复核 |
+
+YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不支持（`BROWSER_READONLY`）；`works --id` 只查最近 500 条上传；
+`stats.shorts_views=null`（不是 0）；`profile.defaultLanguage=null`、`country` 为页面显示的本地化名称；Studio 页面接口变化可能失效。
+官方 OAuth 仍然局限：频道主名称与头像无可改 API（`UNSUPPORTED`），须去 YouTube Studio 手动修改；自 2026-11-02 起未审计 API 项目上传的视频不再强制锁私密。
 
 ### 通用命令
 
@@ -143,14 +192,14 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 
 ## JSON 输出契约（AI 调用一律加 --json）
 
-所有命令都支持 `--json`（help/version/doctor/platforms/config 以及 toutiao / gzh / miniapp / baijiahao
+所有命令都支持 `--json`（help/version/doctor/platforms/config 以及 toutiao / gzh / miniapp / baijiahao / youtube
 全部子命令；completion 输出脚本本身，`completion bash --json` 返回信封里带 script）。
 统一信封结构，字段名英文且稳定：
 
 - 成功：`{"ok":true,"command":"toutiao.stats","data":{...}}`，退出码 0
 - 失败：`{"ok":false,"command":"toutiao.status","error":{"code":"NEED_LOGIN","message":"中文说明","qrScreenshot":"<路径>"}}`
 - `--json` 时 stdout 只有这一份 JSON，可整体 `JSON.parse`；进度/日志走 stderr
-  （login 的 qr 事件在 stderr，最终结果信封在 stdout）。
+  （扫码 login 的 `qr` 事件在 stderr；YouTube 设备码 login 的 `device_code`（含 `verificationUrl`、`userCode`、`expiresIn`）/ `logged_in` / `need_login` 事件在 stderr，`--loopback` 才是 `auth_url` 事件；最终结果信封在 stdout）。
 - 数字字段是 number 类型（fans/income/impressions/reads 等），时间是 ISO 8601；
   取不到的字段给 `null`（未知 ≠ 0，不要把 null 当 0 汇报）。
 - 退出码与 JSON 一致：ok=true → 0；NEED_LOGIN → 4；参数错误（USAGE）→ 2；其他失败 → 1。
@@ -165,6 +214,24 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 {"ok":true,"command":"toutiao.stats","data":{"platform":"toutiao","cached":false,"fetchedAt":"2026-01-01T00:00:00.000Z","metrics":{"fans":123,"impressions":4567,"reads":890,"earnings_cny":12.34},"worksCount":20}}
 {"ok":false,"command":"toutiao.status","error":{"code":"NEED_LOGIN","message":"未登录头条号，请运行 kinsliy-cli toutiao login 扫码登录。","qrScreenshot":"/path/to/toutiao-login-20260101-120000-000.png","next":"kinsliy-cli toutiao login"},"data":{"platform":"toutiao","loggedIn":false}}
 ```
+
+YouTube 示例（占位值）：
+
+```json
+{"ok":true,"command":"youtube.setup","data":{"platform":"youtube","saved":true,"clientConfigured":true,"clientFile":"/Users/me/.kinsliy-cli/profiles/youtube/client.json","clientId":"xxx.apps.googleusercontent.com","links":{"consent":"https://console.cloud.google.com/apis/credentials/consent","api":"https://console.cloud.google.com/apis/library/youtube.googleapis.com"},"consentReminder":"OAuth 同意屏幕 Testing 状态 refresh token 7 天过期，请点 Publish app 切到 In production。","next":"kinsliy-cli youtube login"}}
+{"ok":true,"command":"youtube.login","data":{"platform":"youtube","flow":"device","loggedIn":true,"alreadyLoggedIn":false,"account":"频道名","channelId":"UCxxxx","readonly":false,"scopes":["https://www.googleapis.com/auth/youtube"],"missingScopes":[],"refreshTokenMissing":false}}
+{"ok":true,"command":"youtube.stats","data":{"platform":"youtube","cached":false,"throttled":false,"fetchedAt":"2026-01-01T00:00:00.000Z","channelId":"UCxxxx","account":"频道名","dataDate":"2026-01-01","metrics":{"subscribers":1234,"views":56789,"videos":3,"shorts_views":null},"shortsPeriod":null,"warnings":[{"field":"shorts_views","code":"ANALYTICS_SCOPE_NOT_SUPPORTED","message":"设备码登录不支持 Analytics scope，shorts_views 为 null（不等于 0）；总观看 views 已含 Shorts，单条播放量用 works 查"}]}}
+{"ok":true,"command":"youtube.upload","data":{"platform":"youtube","uploaded":true,"duplicate":false,"resumed":false,"videoId":"dQw4w9WgXcQ","title":"标题","privacyStatus":"unlisted","isPublic":false,"url":"https://youtu.be/dQw4w9WgXcQ","thumbnailSet":true,"processingStatus":"succeeded","verified":true}}
+{"ok":false,"command":"youtube.upload","error":{"code":"UPLOAD_INTERRUPTED","message":"上传在 8388609 字节处中断：…断点已保存…重新运行同一条 upload 命令会从断点续传，不会重复上传。","resumable":true},"data":{"platform":"youtube"}}
+{"ok":false,"command":"youtube.upload","error":{"code":"READONLY_LOGIN","message":"当前是只读授权（youtube.readonly），不能上传视频…"},"data":{"platform":"youtube"}}
+{"ok":false,"command":"youtube.profile","error":{"code":"CONFIRM_REQUIRED","message":"更新频道资料属于对外可见操作，需要加 --confirm 确认…"},"data":{"platform":"youtube","channelId":"UCxxxx","changes":[{"field":"description","from":"旧简介","to":"新简介"}]}}
+```
+
+字段说明：
+- `youtube.stats.metrics`：`subscribers`（订阅者，YouTube 按三位有效数字取整）、`views`（总观看，**已包含 Shorts 播放**）、`videos`（公开视频数）、`shorts_views`（**固定为 `null`**：Google 设备码流程不支持 `yt-analytics.readonly`，CLI 不请求 Analytics；看 `warnings`，不要把 null 当 0；单条 Shorts 播放用 `youtube works` 的 `views`）。`shortsPeriod` 为 `null`。
+- `youtube.works`：列表返回 `{channelId,account,totalUploads,limit,works[]}`；`--id` 返回 `{video}`（含 `description`、`embeddable`、`madeForKids`；列表里只有 `descriptionPreview`）。`likelyShort` 仅按 `durationSeconds ≤ 180` 估算，非官方分类。
+- `youtube.upload`：`uploaded:true` 新上传；`duplicate:true` 同一频道同一文件（SHA-256 相同）此前已上传，未重复上传（`thumbnailSet:true` 表示封面已设置/补齐）；`resumed:true` 表示本次从断点续传完成；默认 `privacyStatus:"unlisted"`、`isPublic:false`，只有 `--public` 才 `public`。
+- `youtube.profile`：查询返回 `{profile:{channelId,title,description,handle,avatarUrl,avatar,bannerUrl,keywords,keywordsList,country,defaultLanguage,localizations,statistics,uploadsPlaylistId}}`；更新返回 `{updated:true,changes,steps,bannerUrl,verified,checks,profile,warnings}`；未确认返回 `CONFIRM_REQUIRED`（退出码 2）并带 `changes`/`plan`；部分步骤失败返回 `error.code:"API_ERROR"` 且 `data.applied`/`data.partial:true`（已生效步骤不自动回滚）；无变化返回 `updated:false,noChanges:true`。
 
 ## 登录流程（最重要，照做）
 
@@ -183,7 +250,26 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
    - `gzh` 扫码时手机上必须选**公众号**账号，`miniapp` 必须选**小程序**账号；选错会返回
      `ACCOUNT_TYPE_MISMATCH`（退出码 1），不要重试，问清用户后重新 `login` 并选对账号类型。
    - `baijiahao` 用**手机百度 App**扫码并在手机弹窗点“确认登录”；扫码后新会话需经 `stoken` 握手换取百家号令牌（CLI 自动重试等待，最多约 60 秒）。
-   - 公众号 / 小程序 / 百家号登录成功后会自动删除本次二维码截图；超时则保留截图供用户继续扫，但同样不要重复运行 login。
+   - 头条 / 公众号 / 小程序 / 百家号登录成功后都会自动删除该平台的登录二维码截图（包括该平台此前遗留的登录截图）；超时则保留截图供用户继续扫，但同样不要重复运行 login。发布确认类二维码仍保留供本人扫码。
+
+### YouTube 登录流程（默认浏览器只读；官方 OAuth 仅用于 `--oauth` / 上传 / 资料更新）
+
+#### 默认：浏览器普通登录（无需 Google Cloud）
+
+1. 先跑 `kinsliy-cli youtube status --json`：退出码 0 = 浏览器会话有效，可直接 `stats/works/profile`；退出码 4 = 未登录/会话失效。也可加 `--oauth` 检查旧官方会话。
+2. 需要登录时用后台方式跑 `kinsliy-cli youtube login --json`（默认等 300 秒，可加 `--wait`）。stderr 会立即发 `{"event":"browser_opened","platform":"youtube","url":"https://studio.youtube.com/","waitSeconds":300}`；这会在本机打开**可见的 Chrome 登录窗口**。
+3. **请用户在这个 Chrome 窗口里用 Google 账号正常登录 YouTube**（验证码/两步验证由用户自己操作）。不要向用户索要密码，也不要尝试代填；不要重复运行 `login`（会另开窗口/使等待混乱）。用户登录完成后 CLI 会自动检测，emit `logged_in`，并写入 `~/.kinsliy-cli/profiles/youtube/session.json`（0600）。最终 stdout 信封 `data.flow:"browser"`、`authMode:"browser"`、`loggedIn:true`、`readonly:true`。
+4. 成功后依次验证：`youtube status --json`（应有 `authMode:"browser"`、频道名、`readonly:true`）→ `youtube stats --json`（`shorts_views:null` 属正常）→ `youtube works --json --limit 5` → `youtube profile --json`。
+5. 浏览器会话默认只读。不要跑 `upload` 或带更新参数的 `profile`（会返回 `BROWSER_READONLY`）；上传/改资料必须另走 `--oauth`，并需用户确认要改的内容（更新资料仍要 `--confirm`）。
+6. 浏览器会话失效时 `status` 返回 `NEED_LOGIN`（退出码 4）并清除本机会话；重新 `youtube login` 即可（`--relogin` 强制换号）。默认 `logout` 只清本机浏览器会话，不会退出用户的 Google 账号。
+
+#### 官方 OAuth 模式（仅 `youtube login --oauth`，上传/改资料/旧兼容）
+
+1. 先 `kinsliy-cli youtube setup --json` 看 `clientConfigured`；未配置时把 `youtube setup --json` 返回的 Google Cloud 分步深链发给用户（建项目、启用 YouTube Data API v3、同意屏幕切 **In production**、创建 TV 类型客户端），再用 `youtube setup --client-id ... --client-secret ...` 或 `--client-file` 保存到 `client.json`（0600，只做一次）。
+2. 跑 `kinsliy-cli youtube login --oauth --json`：默认设备码，stderr 发 `device_code`（含 `verificationUrl`、`userCode`）/ `logged_in` / `need_login`，把链接和设备码发给用户；`--readonly` 只申请只读 scope，`--loopback` 为桌面客户端高级选项。
+3. 官方 OAuth 成功后 `readonly:false` 才可上传/改资料；`--readonly` 时写操作返回 `READONLY_LOGIN`，需用户同意后 `login --oauth --relogin`（可加 `--readonly` 保持只读）。令牌过期会自动刷新；若 7 天失效，检查同意屏幕是否仍在 Testing 并要求切 In production。
+4. 上传前先 `youtube upload <文件> --dry-run --json` 预检；**用户没有明确要求公开时不要加 `--public`**（默认 `unlisted`）。成功后如实汇报 `videoId`、`privacyStatus`、`url`、`thumbnailSet`、`verified`；`UPLOAD_INTERRUPTED`（`resumable:true`）时按原命令重跑续传。
+5. `youtube profile` 更新必须先向用户确认，再 `--confirm`；头像与主名称官方 API 不支持（`UNSUPPORTED`），如实告知去 YouTube Studio 手动改。
 
 ## 安全红线（与开头「风控与安全」一致）
 
@@ -191,8 +277,9 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
   含有效会话 cookie（0600），**永不读取、列出、复制、打印或把内容发给用户**；
   只用于 `storageState` 恢复登录态（浏览器会话或 `--pure-api` 上下文）。
 - 只操作用户自己的账号；登录、验证码、安全验证失败时停下来问用户，不重试轰炸、不绕过验证。
-- 百家号发布属于对外可见操作：发布前必须用户明确要求，先看 `health`，`--dry-run` 预检，发布只提交一次、不自动重试；测试发布后及时用模块清理接口删除测试内容。
+- 百家号发布属于对外可见操作：发布前必须用户明确要求，先看 `health`，`--dry-run` 预检，发布只提交一次、不自动重试；测试发布后及时用 `baijiahao delete <作品ID> --type article|dynamic --confirm` 单条删除并核实列表（删除同样只提交一次，不加 `--confirm` 不删）。
 - 公众号：`draft` 只存草稿、不发表；`publish-pic` 到了管理员扫码确认就把截图发用户、由用户本人扫码，扫码事件在 `--json` 模式下是 stderr 的 `scan_required` 事件（带 `screenshot` 路径）；出现 `NEED_LOGIN`（退出码 4，编辑器登录态失效）按登录流程处理；测试草稿用完清理。
+- YouTube：OAuth 令牌（`profiles/youtube/oauth.json`）、`client.json`（含 client_secret）、`uploads.json` 与 `upload-sessions/` 永不读取/打印/外传；不索要 Google 账号密码（密码只在 Google 授权页输入），设备码与验证链接只发给账号本人；上传默认不公开，只有用户明确要求才加 `--public`；`profile` 更新必须 `--confirm` 且先经用户确认；配额/频率 `RISK_BLOCKED` 立即停止不重试；`UNSUPPORTED`（头像/频道主名称）如实告知，不谎称成功。
 - 汇报数据以命令 JSON 输出为准；取不到就如实说取不到，不编数字，不把 `null` 当 `0`。
 - 二维码截图只发给账号本人扫码，不转发、不复用旧图；缓存数据不发送到无关位置。
 
@@ -205,6 +292,25 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 - `status` 退出码 4 但之前登录过：登录态过期了，重新走上面的登录流程扫一次即可。
 - `stats` 退出码 1 且提示未提取到数据：先 `status` 确认登录，再 `--force` 重试一次；
   还不行就如实汇报，可能是平台页面改版，不要循环重试。
+- YouTube `login --oauth` 报 `CLIENT_CONFIG_MISSING`：还没配置 OAuth 客户端。跑 `kinsliy-cli youtube setup --json` 把深链向导发给用户（只需配一次：
+  启用 YouTube Data API v3、同意屏幕切 **In production**、建「电视和受限输入设备」客户端），再 `youtube setup --client-id ... --client-secret ...` 保存；CLI 不内置也不分发 client_secret。
+- YouTube 授权 7 天后就失效（每周重登）：Google Cloud OAuth 同意屏幕停在 Testing，refresh token 只有 7 天有效期；引导用户在
+  `https://console.cloud.google.com/apis/credentials/consent` 点「Publish app」切到 `In production` 后重新 `login --relogin`。
+- YouTube 默认浏览器会话跑 `upload` 或带更新参数的 `profile` 报 `BROWSER_READONLY`：浏览器模式本次仅支持只读；要向用户说明上传/资料更新需 `youtube login --oauth`（官方 API）。
+- YouTube `login --oauth` 后 `upload` 或 `profile` 报 `READONLY_LOGIN`：当前是 `--readonly` 只读登录。向用户确认需要写权限后跑 `kinsliy-cli youtube login --oauth --relogin`（去掉 `--readonly`）重新授权。
+- YouTube `login --oauth` 报 `unauthorized_client` 或「电视和受限输入设备」提示：client 类型建错了（建了 Desktop/Web），按 `youtube setup` 深链建 TV 类型客户端。
+- YouTube `login` 报 `NO_CHANNEL`：该 Google 账号没有 YouTube 频道，换有频道的账号重新 `login --relogin`。
+- YouTube 网络失败（`NETWORK_ERROR` / 请求超时）：若在需代理的环境，让用户设置 `https_proxy`（如 `http://127.0.0.1:7890`）后重试；
+  不要循环重试。
+- YouTube `stats` 的 `shorts_views` 为 `null`：正常现象。浏览器只读模式和设备码 OAuth 都没有单独取 Analytics 的 Shorts 合计，
+  `shorts_views` 固定为 null（不等于 0）；总观看 `views` 已含 Shorts，单条 Shorts 播放量用 `youtube works --json` 查看。如实说明，不要把 null 当 0。
+- YouTube 上传返回 `duplicate:true`：同一频道同一文件已上传过，没有重复上传，直接汇报原 `videoId` 即可；确需重传（如换标题）加 `--force`
+  （会新建一条视频，先征得用户同意）。
+- YouTube `upload` 返回 `UPLOAD_INTERRUPTED`/`resumable:true`：断点已保存在 `upload-sessions/`，重跑完全相同的命令会续传；
+  换文件或换参数不会复用旧会话。返回 `thumbnailSet:false` 时视频已上传成功，只是封面没设上，重跑同命令会补齐封面。
+- YouTube `profile` 报 `UNSUPPORTED`（头像/不带 `--locale` 的 `--name`）：官方 API 不支持改频道主名称与头像，请在 YouTube Studio 手动修改；
+  `DEFAULT_LANGUAGE_REQUIRED`：频道还没设默认语言，先 `youtube profile --default-language zh-CN --confirm` 再更新本地化。
+- YouTube `profile` 更新返回 `verified:false`：修改已提交但复核时未完全生效（可能有延迟），让用户稍后跑 `youtube profile` 查看最新值，不要立即重复提交。
 
 ## 模块：网站接口新增 CLI 平台（配合 web-api-recon skill）
 
@@ -245,10 +351,10 @@ AI 执行顺序：
 
 ### 1. 命令命名与注册
 
-- 平台 id 用小写短名（如 `toutiao`、`gzh`、`miniapp`、`baijiahao`），命令固定为
+- 平台 id 用小写短名（如 `toutiao`、`gzh`、`miniapp`、`baijiahao`、`youtube`），命令固定为
   `kinsliy-cli <平台> <子命令>`；默认只加只读命令，写操作（发布等）仅在用户明确要求时提供，并强制健康检查、只提交一次、不自动重试、发布后核实。
 - 统一子命令：`login`、`logout`、`status`、`stats` 必须有；平台特有指标再另加短名
-  （如 `works`、`fans`、`income`、`reads`、`uv`、`users`、`health`、`publish-dynamic`、`publish-article`）。`stats` 返回该平台核心指标全集。
+  （如 `works`、`fans`、`income`、`reads`、`uv`、`users`、`health`、`publish-dynamic`、`publish-article`、`upload`、`profile`）。`stats` 返回该平台核心指标全集。
 - 在 `lib/cli.js` 同步注册：`PLATFORMS`（`platforms --json`）、`TOP_COMMANDS`、平台 `HELP` 与
   每级 `--help` 文案、命令分发、`help --json`、bash/zsh/fish `completion`、`doctor`/`config`
   的 session 路径（只给路径与是否存在，绝不读内容）。漏一处都算没加完。

@@ -134,6 +134,6 @@ module.exports = {
 | 首页找不到接口 | 数据是 SSR；先去统计/分析页抓包，或点一次日期筛选/切 tab 再抓 |
 | 接口需要 fingerprint | 先验证去掉是否仍成功；失败就如实告诉用户「该接口依赖浏览器指纹」，不要逆向签名 |
 | 多账号类型 | 探清 `acct_type` 与各自入口 token；命令按类型分一级命令，会话与缓存隔离 |
-| 登录方式不是扫码 | 不猜凭据、不自动填账号密码；先和用户对齐可行方案（人工登录后复用会话或暂停需求） |
+| 登录方式不是扫码 | 不猜凭据、不自动填账号密码；先和用户对齐可行方案（人工登录后复用会话或暂停需求）。官方开放 API 平台可参考 `youtube`（`lib/youtube.js`、`docs/api-contract-youtube.md`）：默认 OAuth 2.0 设备码流程（无回调地址，远程 CLI + 手机授权也能用，scope 最小化，`slow_down` 退避），`--loopback` 授权码 + PKCE 仅作本机高级兜底；client 用 `setup` 向导配一次存本机、令牌只存 `profiles/<平台>/oauth.json`（0600）；提示用户 OAuth 同意屏幕 Testing 状态 refresh token 7 天过期需切 In production |
 | 指标拿不到 | 在契约里写明「拿不到」，不写页面 DOM 兜底、不返回 0 冒充 |
 | 发现平台风控/验证 | 立即停手，`RISK_BLOCKED`；告诉用户在浏览器人工处理，不重试不绕行 |
