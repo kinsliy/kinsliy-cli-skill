@@ -1,20 +1,20 @@
 # kinsliy-cli-skill
 
 `kinsliy-cli` 的配套 AI skill（中文）。装上后，AI 就能用命令行操作平台账号
-（今日头条 `toutiao` / 微信公众号 `gzh` / 微信小程序 `miniapp`），扫码登录一次，
+（今日头条 `toutiao` / 微信公众号 `gzh` / 微信小程序 `miniapp` / 百家号 `baijiahao`），扫码登录一次，
 之后全是终端命令；也包含「网站接口新增 CLI 平台」模块与开发规范
 （配合 `web-api-recon` skill：抓包找接口 → 写契约 → 实现平台 → 自检交付）。
 
 ## 风控与安全（第一优先级）
 
-- **只操作用户本人账号、只读**；不逆向签名、不拼 cookie 请求头、不绕过验证码/滑块/设备校验，
+- **只操作用户本人账号**：查询类命令只读，写操作仅限百家号 `publish-dynamic` / `publish-article`（发布前强制健康检查、只提交一次不自动重试、发布后核实）；不逆向签名、不拼 cookie 请求头、不绕过验证码/滑块/设备校验，
   不把工具当高频爬虫使用。
 - 命中 403/429、验证码、安全验证、操作频繁等信号时立即返回 `RISK_BLOCKED`（退出码 1），
   **停止自动请求、不重试、不换模式绕行**，由人在浏览器手动处理验证。
 - 默认走真实已登录浏览器会话内同源 fetch（复用常驻浏览器进程，串行请求、间隔 ≥250ms）；
   `--pure-api` 可切纯 HTTP 直连（更快但非浏览器指纹，更容易触发风控）。
-- 登录态 `~/.kinsliy-cli/profiles/<平台>/session.json`（`toutiao` / `gzh` / `miniapp`，0600，
-  含有效会话 cookie）及公众号/小程序 `auth.json`（登录令牌，0600）均只在本机使用，不打印、不上传；
+- 登录态 `~/.kinsliy-cli/profiles/<平台>/session.json`（`toutiao` / `gzh` / `miniapp` / `baijiahao`，0600，
+  含有效会话 cookie）及公众号/小程序/百家号 `auth.json`（登录令牌，0600）均只在本机使用，不打印、不上传；
   错误信息与日志统一脱敏，永不输出 cookie/token/ticket/sid 或带 token 的 URL。
   怀疑泄露时执行对应平台 `logout --purge-profile` 并改密码。
 
@@ -43,6 +43,7 @@ npx skills add kinsliy/kinsliy-cli-skill --skill web-api-recon -g  # 用 ego-bro
   （默认复用真实浏览器会话，`--pure-api` 切纯接口）。
 - **公众号 `gzh`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `fans` / `reads`。
 - **小程序 `miniapp`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `uv` / `users`。
+- **百家号 `baijiahao`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `works` / `fans` / `income` / `health` / `publish-dynamic` / `publish-article`。
 - **通用**：`doctor`、`platforms`（别名 `list`）、`config`、`completion <bash|zsh|fish>`、
   `--help`、`--version`。
 
@@ -68,7 +69,7 @@ AI 调用一律加 `--json`，先看 `ok` 和 `error.code`，再读 `data`；取
 
 ## 内容
 
-- `skills/kinsliy-cli/SKILL.md`：中文 skill 正文（风控与安全最高优先级、安装检查、三平台命令表、
+- `skills/kinsliy-cli/SKILL.md`：中文 skill 正文（风控与安全最高优先级、安装检查、各平台命令表、
   登录流程、`--json` 与退出码约定、安全红线、常见问题）。
 - `skills/kinsliy-cli/references/add-platform.md`：「网站接口新增 CLI 平台」模块完整手册
   （`web-api-recon` 安装与用法、阶段 A 勘察 → 阶段 B 实现 → 阶段 C 自检交付、产物清单、常见卡点）。
