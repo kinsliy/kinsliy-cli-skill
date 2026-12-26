@@ -7,8 +7,10 @@
 
 ## 风控与安全（第一优先级）
 
-- **只操作用户本人账号**：查询类命令只读，写操作仅限百家号 `publish-dynamic` / `publish-article`（发布前强制健康检查、只提交一次不自动重试、发布后核实）；不逆向签名、不拼 cookie 请求头、不绕过验证码/滑块/设备校验，
-  不把工具当高频爬虫使用。
+- **只操作用户本人账号**：查询类命令只读；写操作仅限百家号 `publish-dynamic` / `publish-article`（发布前强制健康检查、只提交一次不自动重试、发布后核实）
+  与公众号 `draft`（只存草稿）/ `publish-pic`（先存草稿，到管理员扫码确认时截图交用户本人扫码；平台未要求扫码时拦截发表请求，**绝不自动发表**）；
+  不逆向签名、不拼 cookie 请求头、不绕过验证码/滑块/设备校验，不把工具当高频爬虫使用。
+- **公众号红线**：非真人自动化发布是封号红线——发布只存草稿不自动发，扫码确认交用户；不代替用户扫码、不绕过扫码/安全验证。
 - 命中 403/429、验证码、安全验证、操作频繁等信号时立即返回 `RISK_BLOCKED`（退出码 1），
   **停止自动请求、不重试、不换模式绕行**，由人在浏览器手动处理验证。
 - 默认走真实已登录浏览器会话内同源 fetch（复用常驻浏览器进程，串行请求、间隔 ≥250ms）；
@@ -41,7 +43,7 @@ npx skills add kinsliy/kinsliy-cli-skill --skill web-api-recon -g  # 用 ego-bro
 
 - **头条 `toutiao`**：`login` / `logout` / `status` / `stats` / `works` / `fans` / `income`
   （默认复用真实浏览器会话，`--pure-api` 切纯接口）。
-- **公众号 `gzh`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `fans` / `reads`。
+- **公众号 `gzh`**（真实浏览器会话内同源接口取数 + 真实后台编辑器）：`login` / `logout` / `status` / `stats` / `fans` / `reads` / `works` / `profile` / `health` / `income` / `draft`（只存图文草稿）/ `publish-pic`（小绿书贴图：存草稿 + 管理员扫码确认时截图交用户扫码，绝不自动发表）。
 - **小程序 `miniapp`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `uv` / `users`。
 - **百家号 `baijiahao`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `works` / `fans` / `income` / `health` / `publish-dynamic` / `publish-article`。
 - **通用**：`doctor`、`platforms`（别名 `list`）、`config`、`completion <bash|zsh|fish>`、
