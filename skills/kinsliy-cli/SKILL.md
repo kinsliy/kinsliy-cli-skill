@@ -15,7 +15,8 @@ description: 用 kinsliy-cli 命令行操作平台账号（第一版：今日头
 - **遇到 `RISK_BLOCKED`（或 403/429、验证码、安全验证、操作频繁）立即停下**，
   如实告诉用户并让其在浏览器手动处理；**绝不重试、不循环、不换接口绕行**。
 - **调用纪律**：`status` 一次、`stats --force` 一次即可；不要并发批量调用数据命令；
-  二维码截图只发给账号本人扫码，不要转发或复用旧图；等待扫码期间不刷新二维码。
+  二维码截图只发给账号本人扫码，不要转发或复用旧图；等待扫码期间 CLI 不会自动刷新二维码，
+  也不会重复发 `qr` 事件/重复截图（始终同一张）；只有用户明确说二维码过期时，才重新运行 `login` 获取新码。
 - **敏感文件**：`~/.kinsliy-cli/profiles/toutiao/session.json` 含有效会话 cookie（0600），
   **永不读取、列出、复制、打印或把内容发给用户**；它只用于 `storageState` 恢复登录。
   浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json` 同样 0600，空闲 5 分钟自动退出，
@@ -34,7 +35,7 @@ kinsliy-cli doctor        # 检查 Node / Playwright / 浏览器 / 数据目录
 
 ```bash
 npm i -g kinsliy-cli
-# 扫码登录只用本机 Chrome/Edge，都没有才需 npx playwright install chromium
+# 浏览器优先用本机 Chrome/Edge，并自动探测已有 Playwright Chromium；都没有才需 npx playwright install chromium
 kinsliy-cli doctor                # 确认输出「环境检查：正常」
 ```
 
@@ -99,8 +100,10 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 2. 退出码 4 = 未登录。跑 `kinsliy-cli toutiao login --json`（默认等 300 秒）。
 3. 收到 stderr 里的 `qr` 事件后，**立刻把 `qrScreenshot` 这张截图发给用户**，请用户用今日头条 App 扫码确认。
    截图文件名带时间戳、每次唯一，不要改名复用旧图（客户端会缓存旧二维码）。
+   `qr` 事件只在二维码真正加载出来后发一次，等待期间不会重复发、也不会自动换图。
 4. 等待期间**不要**刷新二维码、不要重复运行 login、不要循环重试。命令自己会轮询，
    用户扫完后 stdout 输出 `{"ok":true,"command":"toutiao.login",...}` 信封并以退出码 0 结束。
+   只有用户明确说“二维码过期/扫不上”时，才重新运行 `login` 生成新二维码。
 5. 登录成功后必须验证再汇报：跑 `toutiao status --json` 确认账号名，
    再跑 `toutiao stats --json --force` 确认能取到数据。两步都通才算登录完成。
 6. 超时（退出码 4）就把情况告诉用户，问用户是否重新出码；不要自己连着重试。
@@ -116,7 +119,8 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 
 ## 常见问题
 
-- `doctor` 说未找到浏览器：安装 Google Chrome 或 Microsoft Edge 即可，或运行 `npx playwright install chromium`。
+- `doctor` 说未找到浏览器：安装 Google Chrome 或 Microsoft Edge 即可（doctor 会自动探测已有 Playwright Chromium 缓存），
+  仍找不到再运行 `npx playwright install chromium`。
 - 浏览器常驻进程：默认复用已启动的 Chrome，空闲 5 分钟自动退出；`toutiao logout` 会结束它。
   想完全不启浏览器可取数时加 `--pure-api`（更快，但更容易触发平台风控，不要用它绕过验证）。
 - `status` 退出码 4 但之前登录过：登录态过期了，重新走上面的登录流程扫一次即可。
