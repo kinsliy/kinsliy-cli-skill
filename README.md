@@ -1,8 +1,8 @@
 # kinsliy-cli-skill
 
 `kinsliy-cli` 的配套 AI skill（中文）。装上后，AI 就能用命令行操作平台账号
-（第一版：今日头条），直接调用 `kinsliy-cli toutiao login|status|stats|works|fans|income`，
-扫码登录一次，之后全是终端命令。
+（今日头条 `toutiao` / 微信公众号 `gzh` / 微信小程序 `miniapp`），扫码登录一次，
+之后全是终端命令；也包含给 CLI 新增平台 / 新增命令的开发规范。
 
 ## 风控与安全（第一优先级）
 
@@ -28,21 +28,16 @@ npx skills add kinsliy/kinsliy-cli-skill --skill kinsliy-cli -g # 2. 本 skill �
   由 `skills` CLI 自动识别）。
 - 不想全局安装也可以用 `npx kinsliy-cli ...`，命令完全一样。
 
-## 命令表（头条）
+## 命令表
 
-| 命令 | 作用 |
-|---|---|
-| `kinsliy-cli toutiao login [--wait 秒] [--json]` | 扫码登录（默认等 300 秒，`--wait 0` 只出码不等待） |
-| `kinsliy-cli toutiao logout [--purge-profile]` | 退出登录（同时结束常驻浏览器）；`--purge-profile` 删除本机登录目录 |
-| `kinsliy-cli toutiao status [--json]` | 登录状态与账号名 |
-| `kinsliy-cli toutiao stats [--json] [--force]` | 展现/阅读/粉丝/收益等数据 |
-| `kinsliy-cli toutiao works [--json] [--limit 条数]` | 近期作品及单篇数据 |
-| `kinsliy-cli toutiao fans [--json]` | 粉丝数 |
-| `kinsliy-cli toutiao income [--json]` | 收益（元） |
-| `kinsliy-cli doctor` / `platforms`（别名 `list`） | 环境检查 / 平台列表 |
-| `kinsliy-cli config` | 数据目录、session 文件、截图目录等路径 |
-| `kinsliy-cli completion <bash\|zsh\|fish>` | shell 补全脚本 |
-| `kinsliy-cli --help` / `--version` | 帮助（每一级都有）/ 版本 |
+- **头条 `toutiao`**：`login` / `logout` / `status` / `stats` / `works` / `fans` / `income`
+  （默认复用真实浏览器会话，`--pure-api` 切纯接口）。
+- **公众号 `gzh`**（纯接口取数）：`login` / `logout` / `status` / `stats` / `fans` / `reads`。
+- **小程序 `miniapp`**（纯接口取数）：`login` / `logout` / `status` / `stats` / `uv` / `users`。
+- **通用**：`doctor`、`platforms`（别名 `list`）、`config`、`completion <bash|zsh|fish>`、
+  `--help`、`--version`。
+
+详细子命令、JSON 示例与帮助以 `skills/kinsliy-cli/SKILL.md` 为准（每级都支持 `--help`）。
 
 通用参数：`--json`（数据命令）、`--verbose`、`--no-color`、`--pure-api`（头条切纯接口模式，
 默认复用真实浏览器会话）。
@@ -64,5 +59,7 @@ AI 调用一律加 `--json`，先看 `ok` 和 `error.code`，再读 `data`；取
 
 ## 内容
 
-- `skills/kinsliy-cli/SKILL.md`：中文 skill 正文（风控与安全最高优先级、安装检查、命令表、
+- `skills/kinsliy-cli/SKILL.md`：中文 skill 正文（风控与安全最高优先级、安装检查、三平台命令表、
   登录流程、`--json` 与退出码约定、安全红线、常见问题）。
+- 同一文件末尾的「新增平台 / 新增命令的开发规范」：命名与注册、模块接口契约、按站点登录适配点、
+  取数与风控红线、新增子命令步骤、提交前自检清单。
