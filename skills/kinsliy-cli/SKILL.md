@@ -118,15 +118,24 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli gzh login [--wait 秒] [--json]` | 扫码登录公众号（扫码时手机上要选**公众号**账号，不是小程序） |
 | `kinsliy-cli gzh logout [--purge-profile]` | 退出登录 / 删除本机凭据 |
 | `kinsliy-cli gzh status [--json]` | 登录状态与公众号名 |
-| `kinsliy-cli gzh stats [--json] [--force] [--ttl 秒]` | 昨日数据：粉丝数/新增关注/取关/阅读人数/分享人数等 |
+| `kinsliy-cli gzh stats [--json] [--force] [--ttl 秒] [--days 天数] [--jsonl]` | 昨日数据；`--days 7` 返回最近 7 个完整自然日 `trend[]`（fans/newFans/unfollows/netFans/reads/shares/collections）；`--jsonl` 每日一行供台账 |
 | `kinsliy-cli gzh fans [--json] [--force]` | 粉丝数（累计关注人数） |
 | `kinsliy-cli gzh reads [--json] [--force]` | 昨日阅读人数（UV） |
-| `kinsliy-cli gzh works [--json] [--limit 条数]` | 已发表文章列表：标题、阅读、分享、发布时间、链接（默认 10 条，最多 20；已删除内容自动过滤） |
+| `kinsliy-cli gzh works [--json] [--jsonl] [--limit 条数]` | 已发表作品：kind（article/pic）/kindLabel、标题、阅读、分享、点赞 likes、在看 wows、朋友圈点赞 momentLikes、评论、发布时间、链接（默认 10 条，最多 20；已删除过滤）；collections 接口未返回固定 null。`--jsonl` 每行一篇 |
+| `kinsliy-cli gzh drafts [--limit 条数] [--type all\|article\|pic] [--id 草稿ID] [--json]` | 只读检查草稿箱：逐张读取详情，返回真实图片数（share_imageinfo）、bodyImageCount、wordCount、段落数、封面、创建/更新时间、check；`check.ok=false` 提示缺图/占位符残留/正文 img 多于入库图。不改草稿 |
+| `kinsliy-cli gzh draft-show --id 草稿ID [--json]` | 直接读单张草稿详情，不受最近 20 条限制；返回图片数/正文 img 数/字数/封面/check |
+| `kinsliy-cli gzh draft-delete --id 草稿ID --confirm [--json]` | 删除单张草稿：不加 `--confirm` 只返回确认提示（退出码 2）；加后只提交一次并回读确认 `verified:true`；不要删非测试/非用户明确要求的草稿 |
 | `kinsliy-cli gzh profile [--json]` | 公众号资料：名称/微信号(gh_)/简介/头像 URL/是否认证/粉丝数（包装对齐用） |
-| `kinsliy-cli gzh health [--json]` | 违规记录、警告、原创声明状态（是否可声明原创、审核中、已声明篇数） |
+| `kinsliy-cli gzh health [--json]` | 违规记录、警告、原创声明状态，另加 operations：草稿数、今日已发表/更改草稿数、流量主条件与当前粉丝。门槛接口未返回，不猜测差额 |
 | `kinsliy-cli gzh income [--json]` | 流量主状态与收益；未开通时返回未满足条件（实名认证、粉丝数） |
-| `kinsliy-cli gzh draft --title <标题> (--content <正文> \| --content-file <文件>) [--image 图]... [--cover-index N] [--author 作者] [--abstract 摘要] [--json]` | 新建图文草稿：标题+正文+正文图片+封面（默认从正文第 1 张图选封面）；**只保存草稿不发表**，返回 `draftId` |
-| `kinsliy-cli gzh publish-pic (--image 图)... [--text 短文] [--title 标题] [--wait 秒] [--draft-only] [--json]` | 小绿书贴图：图片 1~20 张+短文（≤1000 字，标题选填）；先存草稿→点「发表」→管理员扫码确认时截图交用户扫码（`--wait` 默认 240 秒）；`--draft-only` 只存草稿；平台未要求扫码时拦截不发表（`SCAN_NOT_TRIGGERED`） |
+| `kinsliy-cli gzh draft --title <标题> (--content <正文> \| --content-file <文件>) [--image 图]... [--cover 图 \| --cover-index N] [--author 作者] [--abstract 摘要] [--dry-run] [--idempotency-key key] [--allow-duplicate] [--json]` | 新建图文草稿：正文里 `{{image:1}}` 把第 1 张 `--image` 插在原位置（未引用图仍补文末）；`--cover` 可独立传封面（上传图片库，不必在正文）；`--dry-run` 本地预检不登录；同一 key 重试复用 `draftId`，同 key 不同内容 `IDEMPOTENCY_CONFLICT`；默认按标题查重返回 `DUPLICATE` + 已有 draftId（`--allow-duplicate` 显式放行）；**只存草稿不发表**；保存后回读核验图片数，失败 `DRAFT_IMAGES_MISSING`，error 带 stage/timings/截图 |
+| `kinsliy-cli gzh publish-pic (--image 图)... [--text 短文] [--title 标题] [--wait 秒] [--draft-only] [--dry-run] [--idempotency-key key] [--allow-duplicate] [--json]` | 小绿书贴图：1~20 图+短文（≤1000 字，标题选填）；`--draft-only` 只存草稿；`--idempotency-key` 同 key 重试返回已有 draftId（不重复建）；`--dry-run` 首图 3:4/大小提示（不自动压缩）；默认按标题查重 `DUPLICATE`。保存前等缩略图出现、保存后读详情 `share_imageinfo` 数量，不足 `DRAFT_IMAGES_MISSING`；未要求扫码拦截 `SCAN_NOT_TRIGGERED` |
+
+`gzh draft` / `gzh publish-pic` 的编辑器加载慢（前端 bundle 8MB+，实测可超 75 秒）：CLI 最长等 150 秒×2 次；
+只是加载超时返回 `EDITOR_LOAD_TIMEOUT` / `EDITOR_LOAD_FAILED`（不是 `RISK_BLOCKED`，不要换模式绕行，稍后再试）。
+保存/核验失败时看 `error.stage`、`timings`、`editorScreenshot`；编辑器会自动保存，失败返回如果带
+`draftId` + `autoSaved:true`，说明平台已经落了一张草稿，先 `gzh drafts --id` 检查/必要时 `draft-delete --id --confirm`，
+不要盲目重跑。`DUPLICATE` 时先读取返回的已有 `draftId`；确认是另一篇才加 `--allow-duplicate`。
 
 ### 微信小程序（miniapp，真实浏览器会话内同源接口取数）
 
