@@ -41,8 +41,8 @@ npx skills add kinsliy/kinsliy-cli-skill --skill web-api-recon -g  # 用 ego-bro
 
 - **头条 `toutiao`**：`login` / `logout` / `status` / `stats` / `works` / `fans` / `income`
   （默认复用真实浏览器会话，`--pure-api` 切纯接口）。
-- **公众号 `gzh`**（纯接口取数）：`login` / `logout` / `status` / `stats` / `fans` / `reads`。
-- **小程序 `miniapp`**（纯接口取数）：`login` / `logout` / `status` / `stats` / `uv` / `users`。
+- **公众号 `gzh`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `fans` / `reads`。
+- **小程序 `miniapp`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `uv` / `users`。
 - **通用**：`doctor`、`platforms`（别名 `list`）、`config`、`completion <bash|zsh|fish>`、
   `--help`、`--version`。
 
