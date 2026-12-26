@@ -1,6 +1,6 @@
 ---
 name: kinsliy-cli
-description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序）。当用户要登录头条号/公众号/小程序、查看账号状态/数据/作品/粉丝/收益，或需要给 kinsliy-cli 新增平台、新增命令时使用。扫码登录一次，之后全是终端命令，不用开浏览器一步步点。
+description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序）。当用户要登录头条号/公众号/小程序、查看账号状态/数据/作品/粉丝/收益，或需要给 kinsliy-cli 新增平台（含“看网站接口新增 CLI”的完整流程，配合 web-api-recon skill）、新增命令时使用。扫码登录一次，之后全是终端命令，不用开浏览器一步步点。
 ---
 
 # kinsliy-cli 使用说明（给 AI 看的）
@@ -28,10 +28,11 @@ description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信
 - **错误脱敏（安全红线）**：任何错误信息、日志、给用户的回复都**不得包含 cookie / token / ticket / sid /
   带 token 的 URL**；CLI 已内置脱敏，AI 也不要尝试读取或复述 `session.json` / `auth.json` 内容。
 - **取数模式**：头条默认走真实已登录浏览器会话内同源 fetch，`--pure-api` 可切纯 API；
-  公众号 / 小程序只有扫码登录时开浏览器，取数走 `playwright.request` 同源接口，直接用
-  `auth.json` 里的 token 调数据接口，**不请求后台首页**（无 token 时只发一次不跟随重定向的根请求，
-  从 302 Location 取 token），避免首页重定向卡死超时。
-  单次请求 10 秒超时，仅网络/超时类错误重试 1 次；403/429、验证码、安全验证等风控信号立即
+  公众号 / 小程序同样走真实浏览器上下文内同源 fetch（真实浏览器网络栈，自动继承系统代理/证书与登录 cookie）：
+  用 `auth.json` 里的 token 在**本地同源空白页**内请求后台数据接口，**不请求后台首页、不用 apiRequestContext 直连**；
+  旧登录态没有 token 时，用浏览器访问一次登录入口，首个响应提交即从地址栏 URL 取 token（保存后复用），
+  随后立刻切到本地空白页，不加载首页 DOM/静态资源。
+  页面内 fetch 单次 10 秒超时，仅网络/超时类错误重试 1 次；403/429、验证码、安全验证等风控信号立即
   `RISK_BLOCKED`，绝不重试。两种方式都遵守风控停止规则；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
 
 ## 第一步：检查安装
@@ -169,6 +170,39 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 - `status` 退出码 4 但之前登录过：登录态过期了，重新走上面的登录流程扫一次即可。
 - `stats` 退出码 1 且提示未提取到数据：先 `status` 确认登录，再 `--force` 重试一次；
   还不行就如实汇报，可能是平台页面改版，不要循环重试。
+
+## 模块：网站接口新增 CLI 平台（配合 web-api-recon skill）
+
+要新增平台（如 `kinsliy-cli xx ...`）或给现有平台补指标时走这个模块：**先用 `web-api-recon` 摸清接口、写契约并和用户对齐，再写代码**。
+完整手册见 `references/add-platform.md`（依赖安装、阶段 A/B/C 分步流程、注册位置、自检表、产物清单、常见卡点）。
+
+### 依赖与安装（一次性）
+
+```bash
+# 勘察 skill（抓包找接口、核对字段口径）；与 kinsliy-cli skill 同仓库，可单独装
+npx skills add kinsliy/kinsliy-cli-skill --skill web-api-recon -g
+ego-browser skill        # 确认 ego-browser(ego lite) 可用，先读它输出的用法
+# 本仓库（改代码的环境）
+cd kinsliy-cli && npm install && node bin/kinsliy-cli.js doctor && node bin/kinsliy-cli.js platforms
+```
+
+WorkBuddy 中 `web-api-recon` 已在 `~/.workbuddy/skills/web-api-recon`，AI 会按描述自动加载；其他工具装完 skill 后重开一次会话。
+
+### 怎么用
+
+对 AI 说：「按 `web-api-recon` 摸一下 XX 后台的接口，再按 `kinsliy-cli` 规范新增 `xx` 平台，先只出契约和方案」。
+AI 执行顺序：
+
+1. **阶段 A 勘察**（`web-api-recon`，不动业务代码）：ego-browser 抓 XHR → 删可选参数重放验证 → 与后台页面核对口径/时区/多账号类型 → 按 `web-api-recon/references/contract-template.md` 写 `docs/api-contract-<平台>.md` → 与用户拍板（命令名、子命令、指标、不做什么）。
+2. **阶段 B 实现**：新建 `lib/<平台>.js`（复用 `lib/browser.js`，同站点多类型学 `lib/weixin-common.js` 抽共享层）→ `lib/cli.js` 全量注册（`PLATFORMS`/`TOP_COMMANDS`/`HELP`/`SUB_HELP`/`help --json`/分发/`completion`/`doctor`/`config`/`suggest`）→ 纯接口取数、串行 ≥250ms、缓存 TTL 600s、`--force` 最小 60s、风控即停、错误脱敏。
+3. **阶段 C 自检交付**：`node --check` → 真机实测 `status`→`login`→`status`→`stats --force` 各指标对上 → 异常路径退出码 4/2/1 → 更新 `README.md` 与本 SKILL 命令表 → 升 `package.json` 版本 → 两个仓库同步提交并重新发布 skill。
+
+### 红线
+
+- 数据只走后台同源只读 JSON 接口，**不解析 DOM/文案取数**；不加写操作（发布/删除/私信）。
+- 不逆向签名/指纹、不伪造 cookie/UA、不绕过验证码；实测去掉的 `fingerprint` 等可选参数不要带。
+- 403/429、验证码、安全验证、操作频繁、`ret != 0` → `RISK_BLOCKED` 立即停止，不重试不换接口。
+- 接口拿不到的指标就在契约里写「拿不到」，不用 DOM 兜底、不返回 0 冒充。
 
 ## 新增平台 / 新增命令的开发规范（改 kinsliy-cli 时必读）
 
