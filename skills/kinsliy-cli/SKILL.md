@@ -1,12 +1,13 @@
 ---
 name: kinsliy-cli
-description: 用 kinsliy-cli 命令行操作平台账号（第一版：今日头条）。当用户要登录头条号、查看头条账号状态/数据/作品/粉丝/收益，或任何需要头条后台数据的任务时使用。扫码登录一次，之后全是终端命令，不用开浏览器一步步点。
+description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序）。当用户要登录头条号/公众号/小程序、查看账号状态/数据/作品/粉丝/收益，或需要给 kinsliy-cli 新增平台、新增命令时使用。扫码登录一次，之后全是终端命令，不用开浏览器一步步点。
 ---
 
 # kinsliy-cli 使用说明（给 AI 看的）
 
 `kinsliy-cli` 把平台账号操作封装成命令行：每个平台是一级命令，
-`kinsliy-cli <平台> <子命令>`。第一版支持今日头条（`toutiao`）。
+`kinsliy-cli <平台> <子命令>`。当前支持今日头条（`toutiao`）、微信公众号（`gzh`）、
+微信小程序（`miniapp`）。每个平台都只读、走后台自己的 JSON 接口。
 
 ## 风控与安全（最高优先级，AI 必须先读）
 
@@ -17,12 +18,15 @@ description: 用 kinsliy-cli 命令行操作平台账号（第一版：今日头
 - **调用纪律**：`status` 一次、`stats --force` 一次即可；不要并发批量调用数据命令；
   二维码截图只发给账号本人扫码，不要转发或复用旧图；等待扫码期间 CLI 不会自动刷新二维码，
   也不会重复发 `qr` 事件/重复截图（始终同一张）；只有用户明确说二维码过期时，才重新运行 `login` 获取新码。
-- **敏感文件**：`~/.kinsliy-cli/profiles/toutiao/session.json` 含有效会话 cookie（0600），
-  **永不读取、列出、复制、打印或把内容发给用户**；它只用于 `storageState` 恢复登录。
-  浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json` 同样 0600，空闲 5 分钟自动退出，
-  `toutiao logout` 会一并结束它。怀疑泄露时执行 `toutiao logout --purge-profile` 并让用户在平台改密码。
-- **已知风险**：默认走真实已登录浏览器会话内同源 fetch；`--pure-api` 可切纯 API 模式（更快但非浏览器指纹），
-  平台风控仍可能触发验证；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
+- **敏感文件**：`~/.kinsliy-cli/profiles/<平台>/session.json`（如 `toutiao`、`gzh`、`miniapp`）
+  含有效会话 cookie（0600），**永不读取、列出、复制、打印或把内容发给用户**；
+  它只用于 `storageState` 恢复登录。浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json`
+  同样 0600，空闲 5 分钟自动退出，`toutiao logout` 会一并结束它；账号缓存
+  `~/.kinsliy-cli/cache/<平台>-latest.json` 只存业务指标，不含 token。
+  怀疑泄露时执行对应平台的 `logout --purge-profile` 并让用户在平台改密码。
+- **取数模式**：头条默认走真实已登录浏览器会话内同源 fetch，`--pure-api` 可切纯 API；
+  公众号 / 小程序只有扫码登录时开浏览器，取数走 `playwright.request` 同源接口。
+  两种方式都遵守风控停止规则；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
 
 ## 第一步：检查安装
 
@@ -46,7 +50,9 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 
 不想全局安装也可以用 `npx kinsliy-cli ...`，命令完全一样。
 
-## 命令表（头条）
+## 命令表
+
+### 今日头条（toutiao）
 
 | 命令 | 作用 |
 |---|---|
@@ -57,7 +63,34 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli toutiao works [--json] [--limit 条数]` | 近期作品及单篇数据 |
 | `kinsliy-cli toutiao fans [--json]` | 粉丝数 |
 | `kinsliy-cli toutiao income [--json]` | 收益（元） |
-| `kinsliy-cli platforms [--json]` | 列出支持的平台（别名 `list`） |
+
+### 微信公众号（gzh，纯接口取数）
+
+| 命令 | 作用 |
+|---|---|
+| `kinsliy-cli gzh login [--wait 秒] [--json]` | 扫码登录公众号（扫码时手机上要选**公众号**账号，不是小程序） |
+| `kinsliy-cli gzh logout [--purge-profile]` | 退出登录 / 删除本机凭据 |
+| `kinsliy-cli gzh status [--json]` | 登录状态与公众号名 |
+| `kinsliy-cli gzh stats [--json] [--force] [--ttl 秒]` | 昨日数据：粉丝数/新增关注/取关/阅读人数/分享人数等 |
+| `kinsliy-cli gzh fans [--json] [--force]` | 粉丝数（累计关注人数） |
+| `kinsliy-cli gzh reads [--json] [--force]` | 昨日阅读人数（UV） |
+
+### 微信小程序（miniapp，纯接口取数）
+
+| 命令 | 作用 |
+|---|---|
+| `kinsliy-cli miniapp login [--wait 秒] [--json]` | 扫码登录小程序（扫码时手机上要选**小程序**账号，不是公众号） |
+| `kinsliy-cli miniapp logout [--purge-profile]` | 退出登录 / 删除本机凭据 |
+| `kinsliy-cli miniapp status [--json]` | 登录状态与小程序名 |
+| `kinsliy-cli miniapp stats [--json] [--force] [--ttl 秒]` | 昨日核心数据：访问人数(UV)/累计用户数/打开次数/新增用户/交易等 |
+| `kinsliy-cli miniapp uv [--json] [--force]` | 昨日访问人数（UV） |
+| `kinsliy-cli miniapp users [--json] [--force]` | 累计用户数 |
+
+### 通用命令
+
+| 命令 | 作用 |
+|---|---|
+| `kinsliy-cli platforms [--json]` | 列出支持的平台及各自子命令（别名 `list`） |
 | `kinsliy-cli doctor [--json]` | 环境检查（不触发登录） |
 | `kinsliy-cli config [--json]` | 数据目录/profile/截图目录等路径 |
 | `kinsliy-cli completion <bash\|zsh\|fish>` | 输出 shell 补全脚本 |
@@ -71,8 +104,8 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 
 ## JSON 输出契约（AI 调用一律加 --json）
 
-所有命令都支持 `--json`（help/version/doctor/platforms/config、toutiao 全部子命令；
-completion 输出脚本本身，`completion bash --json` 返回信封里带 script）。
+所有命令都支持 `--json`（help/version/doctor/platforms/config 以及 toutiao / gzh / miniapp
+全部子命令；completion 输出脚本本身，`completion bash --json` 返回信封里带 script）。
 统一信封结构，字段名英文且稳定：
 
 - 成功：`{"ok":true,"command":"toutiao.stats","data":{...}}`，退出码 0
@@ -107,10 +140,14 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 5. 登录成功后必须验证再汇报：跑 `toutiao status --json` 确认账号名，
    再跑 `toutiao stats --json --force` 确认能取到数据。两步都通才算登录完成。
 6. 超时（退出码 4）就把情况告诉用户，问用户是否重新出码；不要自己连着重试。
+7. 其它平台流程完全一致：把 `toutiao` 换成 `gzh` 或 `miniapp` 即可。
+   - `gzh` 扫码时手机上必须选**公众号**账号，`miniapp` 必须选**小程序**账号；选错会返回
+     `ACCOUNT_TYPE_MISMATCH`（退出码 1），不要重试，问清用户后重新 `login` 并选对账号类型。
+   - 公众号 / 小程序登录成功后会自动删除本次二维码截图；超时则保留截图供用户继续扫，但同样不要重复运行 login。
 
 ## 安全红线（与开头「风控与安全」一致）
 
-- 登录态文件 `~/.kinsliy-cli/profiles/toutiao/session.json`（可用 `KINSLIY_CLI_HOME` 覆盖）
+- 登录态文件 `~/.kinsliy-cli/profiles/<平台>/session.json`（可用 `KINSLIY_CLI_HOME` 覆盖）
   含有效会话 cookie（0600），**永不读取、列出、复制、打印或把内容发给用户**；
   只用于 `storageState` 恢复登录态（浏览器会话或 `--pure-api` 上下文）。
 - 只操作用户自己的账号；登录、验证码、安全验证失败时停下来问用户，不重试轰炸、不绕过验证。
@@ -126,3 +163,75 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流
 - `status` 退出码 4 但之前登录过：登录态过期了，重新走上面的登录流程扫一次即可。
 - `stats` 退出码 1 且提示未提取到数据：先 `status` 确认登录，再 `--force` 重试一次；
   还不行就如实汇报，可能是平台页面改版，不要循环重试。
+
+## 新增平台 / 新增命令的开发规范（改 kinsliy-cli 时必读）
+
+给 CLI 加新网站（一级命令）或新子命令时，必须遵守以下约定，保证 AI 调用方式和风控行为不变。
+
+### 1. 命令命名与注册
+
+- 平台 id 用小写短名（如 `toutiao`、`gzh`、`miniapp`），命令固定为
+  `kinsliy-cli <平台> <子命令>`；只加只读命令，不加发布/删除/私信等写操作。
+- 统一子命令：`login`、`logout`、`status`、`stats` 必须有；平台特有指标再另加短名
+  （如 `works`、`fans`、`income`、`reads`、`uv`、`users`）。`stats` 返回该平台核心指标全集。
+- 在 `lib/cli.js` 同步注册：`PLATFORMS`（`platforms --json`）、`TOP_COMMANDS`、平台 `HELP` 与
+  每级 `--help` 文案、命令分发、`help --json`、bash/zsh/fish `completion`、`doctor`/`config`
+  的 session 路径（只给路径与是否存在，绝不读内容）。漏一处都算没加完。
+
+### 2. 模块与接口契约
+
+- 每个平台一个 `lib/<平台>.js`，导出：`EXIT_*`、`login({wait, emit})`、
+  `logout({purgeProfile})`、`status()`、`fetchLatest({ttl, force})`、
+  `sessionFile()`、`hasSession()`（供 doctor/config 使用）。
+- 浏览器启动、本机浏览器探测、代理桥、目录与 `storageState` 读写统一复用 `lib/browser.js`；
+  同一站点多账号可像 `lib/weixin-common.js` 那样抽共享层，禁止复制粘贴 launch/session 代码。
+- `--json` 统一信封（`{ok:true,command,data}` / `{ok:false,command,error:{code,message}}`），
+  stdout 只输出这一份 JSON，进度与日志走 stderr；退出码固定 0 成功 / 4 需登录 / 2 用法错误 / 1 其他失败。
+- 字段名英文稳定、数字是 number、时间为 ISO 8601；取不到的字段给 `null`，未知不等于 0。
+  错误码固定：`NEED_LOGIN`、`RISK_BLOCKED`、`USAGE`、`FETCH_FAILED`、`FIELD_NOT_AVAILABLE`、
+  `ACCOUNT_TYPE_MISMATCH`、`LOGOUT_NOT_CONFIRMED` 等，不要自造同义码。
+- 未登录快捷返回：先查 `session.json` 是否存在（不启动浏览器），不存在直接退出码 4、`qrScreenshot: null`。
+
+### 3. 登录（按站点需要写适配，公共骨架复用）
+
+扫码流程本身是同一套：开浏览器 → 打开登录页 → 等二维码就绪 → 截唯一一张图（0600）→
+只发一次 `qr` 事件 → 每 3 秒轮询登录态 → 成功后写 `session.json`。**新网站只需换下面这些适配点**：
+
+| 适配点 | 说明 |
+|---|---|
+| 登录页 URL | 该平台后台登录地址 |
+| 二维码选择器 + 就绪判断 | 必须等图片真正加载（可见、`src` 非空、`naturalWidth > 0`）再截图，避免空图 |
+| 登录成功判定 | 以服务端接口 / 登录态接口为准，**不看页面文案**；轮询间隔 ≥3 秒 |
+| cookie 过滤 | 只保存目标域未过期 cookie 的 `storageState`，写 `profiles/<平台>/session.json`（0600） |
+| 账号名 / 类型校验 | 能拿账号名就拿；多账号类型（如公众号 vs 小程序）必须校验类型匹配 |
+| 退出入口 | 清本机 session；`--purge-profile` 只允许删数据目录下的 profile |
+
+硬规则：`qr` 事件只发一次、等待期间不自动刷新二维码、不重复截图；只有用户明确说过期重跑 `login`
+才生成新码；登录成功/失败都要在 stdout 给出最终信封；出现风控信号立即 `risk_blocked` 停止。
+新平台若与现有站点同源，应扩展共享层而不是重写。
+
+### 4. 取数与风控
+
+- 全部数据走平台后台自己的同源只读 JSON 接口，**禁止解析页面 DOM/文案取数**；接口地址、
+  参数、字段映射写进模块注释并注明实测日期与样本值。
+- 串行请求、间隔 ≥250ms；默认缓存 TTL 600 秒；新平台 `--force` 应加最小刷新间隔节流
+  （公众号 / 小程序为 60 秒，触发时返回缓存并标 `throttled: true`）。
+- 缓存只写业务字段（`fetchedAt`、`dataDate`、`metrics` 等），**绝不写 token/ticket/cookie/原始响应**。
+- 403/429、验证码、安全验证、操作频繁等信号一律 `RISK_BLOCKED` 立即停止，不重试、不循环、
+  不换接口绕行；不逆向签名、不伪造 cookie/UA、不绕过验证。
+- 请求日志和错误信息不得出现 token 或带 token 的 URL。
+
+### 5. 新增一个子命令的最小步骤
+
+1. 在该平台模块里新增提取/返回字段（复用现有 `fetchLatest` 缓存；`stats` 的 `metrics` 包含它）。
+2. `lib/cli.js` 的子命令列表、分发 `switch`、帮助文案、`completion` 列表里同步加上。
+3. 单字段命令（如 `fans`/`reads`）字段缺失时返回 `FIELD_NOT_AVAILABLE`（退出码 1），不要返回 0。
+4. 更新 `README.md` 与本 `SKILL.md` 的命令表、JSON 示例、登录/常见问题说明。
+
+### 6. 提交前自检
+
+- 用真实账号实测：`status` → `login`（确认 `qr` 只发一次、截图非空可见）→ `status` → `stats --force`
+  → 各字段与后台页面一致；再验证 `session.json` 失效后 `status` 退出码 4、不报错崩溃。
+- `--json` 输出可整体 `JSON.parse`；无会话/未知子命令/风控模拟的退出码分别为 4/2/1。
+- 确认没有把 `session.json`、缓存、截图提交进 git；`npm pack --dry-run` 文件清单正常；
+  改动 CLI 后同步更新本 skill 并升版本发布。
