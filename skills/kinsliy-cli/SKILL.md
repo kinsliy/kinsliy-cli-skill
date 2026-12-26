@@ -71,7 +71,7 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli toutiao fans [--json]` | 粉丝数 |
 | `kinsliy-cli toutiao income [--json]` | 收益（元） |
 
-### 微信公众号（gzh，纯接口取数）
+### 微信公众号（gzh，真实浏览器会话内同源接口取数）
 
 | 命令 | 作用 |
 |---|---|
@@ -82,7 +82,7 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli gzh fans [--json] [--force]` | 粉丝数（累计关注人数） |
 | `kinsliy-cli gzh reads [--json] [--force]` | 昨日阅读人数（UV） |
 
-### 微信小程序（miniapp，纯接口取数）
+### 微信小程序（miniapp，真实浏览器会话内同源接口取数）
 
 | 命令 | 作用 |
 |---|---|
