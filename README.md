@@ -12,8 +12,10 @@
   **停止自动请求、不重试、不换模式绕行**，由人在浏览器手动处理验证。
 - 默认走真实已登录浏览器会话内同源 fetch（复用常驻浏览器进程，串行请求、间隔 ≥250ms）；
   `--pure-api` 可切纯 HTTP 直连（更快但非浏览器指纹，更容易触发风控）。
-- 登录态 `~/.kinsliy-cli/profiles/toutiao/session.json`（0600，含有效会话 cookie）和二维码截图
-  均只在本机使用，不打印、不上传；怀疑泄露时执行 `toutiao logout --purge-profile` 并改密码。
+- 登录态 `~/.kinsliy-cli/profiles/<平台>/session.json`（`toutiao` / `gzh` / `miniapp`，0600，
+  含有效会话 cookie）及公众号/小程序 `auth.json`（登录令牌，0600）均只在本机使用，不打印、不上传；
+  错误信息与日志统一脱敏，永不输出 cookie/token/ticket/sid 或带 token 的 URL。
+  怀疑泄露时执行对应平台 `logout --purge-profile` 并改密码。
 
 ## 安装（两步）
 
