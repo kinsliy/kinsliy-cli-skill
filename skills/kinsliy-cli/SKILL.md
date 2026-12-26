@@ -20,13 +20,19 @@ description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信
   也不会重复发 `qr` 事件/重复截图（始终同一张）；只有用户明确说二维码过期时，才重新运行 `login` 获取新码。
 - **敏感文件**：`~/.kinsliy-cli/profiles/<平台>/session.json`（如 `toutiao`、`gzh`、`miniapp`）
   含有效会话 cookie（0600），**永不读取、列出、复制、打印或把内容发给用户**；
-  它只用于 `storageState` 恢复登录。浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json`
+  它只用于 `storageState` 恢复登录。公众号/小程序 `profiles/<平台>/auth.json` 保存登录令牌（0600，
+  同样永不读取、打印、复制或外传）。浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json`
   同样 0600，空闲 5 分钟自动退出，`toutiao logout` 会一并结束它；账号缓存
   `~/.kinsliy-cli/cache/<平台>-latest.json` 只存业务指标，不含 token。
   怀疑泄露时执行对应平台的 `logout --purge-profile` 并让用户在平台改密码。
+- **错误脱敏（安全红线）**：任何错误信息、日志、给用户的回复都**不得包含 cookie / token / ticket / sid /
+  带 token 的 URL**；CLI 已内置脱敏，AI 也不要尝试读取或复述 `session.json` / `auth.json` 内容。
 - **取数模式**：头条默认走真实已登录浏览器会话内同源 fetch，`--pure-api` 可切纯 API；
-  公众号 / 小程序只有扫码登录时开浏览器，取数走 `playwright.request` 同源接口。
-  两种方式都遵守风控停止规则；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
+  公众号 / 小程序只有扫码登录时开浏览器，取数走 `playwright.request` 同源接口，直接用
+  `auth.json` 里的 token 调数据接口，**不请求后台首页**（无 token 时只发一次不跟随重定向的根请求，
+  从 302 Location 取 token），避免首页重定向卡死超时。
+  单次请求 10 秒超时，仅网络/超时类错误重试 1 次；403/429、验证码、安全验证等风控信号立即
+  `RISK_BLOCKED`，绝不重试。两种方式都遵守风控停止规则；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
 
 ## 第一步：检查安装
 
