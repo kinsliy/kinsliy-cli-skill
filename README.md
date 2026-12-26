@@ -58,6 +58,7 @@ AI 调用一律加 `--json`，先看 `ok` 和 `error.code`，再读 `data`；取
 2. 退出码 4 = 未登录：运行 `kinsliy-cli toutiao login --json`，
    把 stderr 中 `qr` 事件的 `qrScreenshot` 截图发给账号本人，用今日头条 App 扫码。
 3. 等待扫码期间不要刷新二维码、不要重复运行 login；命令会自动确认登录并写入 `session.json`。
+   `qr` 事件只发一次（等待期间不自动换图/不重复截图）；只有用户明确说过期时才重新运行 `login`。
 4. 登录后跑 `status` 确认账号、`stats --force` 确认数据，再汇报。
 5. 出现 `RISK_BLOCKED` 或超时（退出码 4）就如实告诉用户，停下来等人工处理，不要循环重试。
 
