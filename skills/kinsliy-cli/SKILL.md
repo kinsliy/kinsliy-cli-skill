@@ -8,22 +8,40 @@ description: 用 kinsliy-cli 命令行操作平台账号（第一版：今日头
 `kinsliy-cli` 把平台账号操作封装成命令行：每个平台是一级命令，
 `kinsliy-cli <平台> <子命令>`。第一版支持今日头条（`toutiao`）。
 
+## 风控与安全（最高优先级，AI 必须先读）
+
+- **账号安全 > 功能**：只操作用户本人账号、只读；不逆向签名、不拼 cookie、
+  不绕过验证码/滑块/设备校验，不把工具当高频爬虫用。
+- **遇到 `RISK_BLOCKED`（或 403/429、验证码、安全验证、操作频繁）立即停下**，
+  如实告诉用户并让其在浏览器手动处理；**绝不重试、不循环、不换接口绕行**。
+- **调用纪律**：`status` 一次、`stats --force` 一次即可；不要并发批量调用数据命令；
+  二维码截图只发给账号本人扫码，不要转发或复用旧图；等待扫码期间不刷新二维码。
+- **敏感文件**：`~/.kinsliy-cli/profiles/toutiao/session.json` 含有效会话 cookie（0600），
+  **永不读取、列出、复制、打印或把内容发给用户**；它只用于 `storageState` 恢复登录。
+  浏览器常驻进程信息 `~/.kinsliy-cli/browser-daemon.json` 同样 0600，空闲 5 分钟自动退出，
+  `toutiao logout` 会一并结束它。怀疑泄露时执行 `toutiao logout --purge-profile` 并让用户在平台改密码。
+- **已知风险**：默认走真实已登录浏览器会话内同源 fetch；`--pure-api` 可切纯 API 模式（更快但非浏览器指纹），
+  平台风控仍可能触发验证；一旦触发就停，不要加重请求，也不要靠换模式绕过验证。
+
 ## 第一步：检查安装
 
 ```bash
 kinsliy-cli --version     # 没装会报错
-kinsliy-cli doctor        # 检查 Node / Playwright / Chromium / 数据目录
+kinsliy-cli doctor        # 检查 Node / Playwright / 浏览器 / 数据目录
 ```
 
 没装就先装（需要 Node >= 18）：
 
 ```bash
 npm i -g kinsliy-cli
-npx playwright install chromium   # 首次需要下载浏览器内核
+# 扫码登录只用本机 Chrome/Edge，都没有才需 npx playwright install chromium
 kinsliy-cli doctor                # 确认输出「环境检查：正常」
 ```
 
 （本 skill 由 `npx skills add kinsliy/kinsliy-cli-skill --skill kinsliy-cli -g` 安装，与 CLI 分开装。）
+浏览器优先用本机已装的 Chrome/Edge，无需下载 Chromium；所有取数都走后台 JSON 接口、
+不解析页面 DOM。默认复用常驻浏览器会话（同源 fetch，请求指纹来自真实浏览器），
+空闲 5 分钟自动退出；需要纯 HTTP 直连时加 `--pure-api`，不启动浏览器。
 
 不想全局安装也可以用 `npx kinsliy-cli ...`，命令完全一样。
 
@@ -47,7 +65,7 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 **不确定用法先跑 `--help`**：每一级都有中文帮助
 （`kinsliy-cli --help`、`kinsliy-cli toutiao --help`、`kinsliy-cli toutiao login --help`，
 `-h` / `-help` / `help` 均可），`kinsliy-cli help --json` 输出机器可读命令清单。
-通用参数：`--json`（数据命令）、`--verbose`（日志走 stderr）、`--no-color`
+通用参数：`--json`（数据命令）、`--verbose`（日志走 stderr）、`--no-color`、`--pure-api`（头条切纯 API 模式，默认真实浏览器会话）
 （输出本来无颜色，也尊重 `NO_COLOR`）。
 
 ## JSON 输出契约（AI 调用一律加 --json）
@@ -63,8 +81,10 @@ completion 输出脚本本身，`completion bash --json` 返回信封里带 scri
 - 数字字段是 number 类型（fans/income/impressions/reads 等），时间是 ISO 8601；
   取不到的字段给 `null`（未知 ≠ 0，不要把 null 当 0 汇报）。
 - 退出码与 JSON 一致：ok=true → 0；NEED_LOGIN → 4；参数错误（USAGE）→ 2；其他失败 → 1。
+- `RISK_BLOCKED`（退出码 1）：触发平台风控/安全验证，**立即停止，不重试、不换模式绕行**，
+  如实告知用户并在浏览器手动处理验证后再试。
 
-AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 就走登录流程），成功再读 `data`。
+AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 走登录流程；RISK_BLOCKED 立即停），成功再读 `data`。
 
 示例（占位数字）：
 
@@ -85,17 +105,20 @@ AI 调用顺序：先看 `ok`，失败看 `error.code`（NEED_LOGIN 就走登录
    再跑 `toutiao stats --json --force` 确认能取到数据。两步都通才算登录完成。
 6. 超时（退出码 4）就把情况告诉用户，问用户是否重新出码；不要自己连着重试。
 
-## 安全红线
+## 安全红线（与开头「风控与安全」一致）
 
-- 登录态存在本机 `~/.kinsliy-cli/profiles/toutiao`（可用 `KINSLIY_CLI_HOME` 覆盖数据目录）。
-  **永远不要读取、列出、复制或导出这个目录里的 cookie/密码/会话文件**，它只供浏览器进程使用。
-- 只操作用户自己的账号；登录、验证码、安全验证失败时停下来问用户，不要重试轰炸、不要绕过验证。
-- 汇报数据时以命令 JSON 输出为准；取不到就如实说取不到，不要编数字。
-- 不要把截图、缓存数据发到无关的地方；二维码截图只发给账号本人扫码。
+- 登录态文件 `~/.kinsliy-cli/profiles/toutiao/session.json`（可用 `KINSLIY_CLI_HOME` 覆盖）
+  含有效会话 cookie（0600），**永不读取、列出、复制、打印或把内容发给用户**；
+  只用于 `storageState` 恢复登录态（浏览器会话或 `--pure-api` 上下文）。
+- 只操作用户自己的账号；登录、验证码、安全验证失败时停下来问用户，不重试轰炸、不绕过验证。
+- 汇报数据以命令 JSON 输出为准；取不到就如实说取不到，不编数字，不把 `null` 当 `0`。
+- 二维码截图只发给账号本人扫码，不转发、不复用旧图；缓存数据不发送到无关位置。
 
 ## 常见问题
 
-- `doctor` 说 Chromium 未安装：运行 `npx playwright install chromium`。
+- `doctor` 说未找到浏览器：安装 Google Chrome 或 Microsoft Edge 即可，或运行 `npx playwright install chromium`。
+- 浏览器常驻进程：默认复用已启动的 Chrome，空闲 5 分钟自动退出；`toutiao logout` 会结束它。
+  想完全不启浏览器可取数时加 `--pure-api`（更快，但更容易触发平台风控，不要用它绕过验证）。
 - `status` 退出码 4 但之前登录过：登录态过期了，重新走上面的登录流程扫一次即可。
 - `stats` 退出码 1 且提示未提取到数据：先 `status` 确认登录，再 `--force` 重试一次；
   还不行就如实汇报，可能是平台页面改版，不要循环重试。
