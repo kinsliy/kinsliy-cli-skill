@@ -45,11 +45,11 @@ npx skills add kinsliy/kinsliy-cli-skill --skill web-api-recon -g  # 用 ego-bro
 
 ## 命令表
 
-- **头条 `toutiao`**：`login` / `logout` / `status` / `stats` / `works [--since]` / `fans` / `income` / `profile` / `profile-update`（默认预览，`--confirm` 才提交） / `health` / `comments` / `publish-micro` / `publish-article`（发布前健康+重复检查、只提交一次、作品列表核实）
+- **头条 `toutiao`**：`login` / `logout` / `status` / `stats` / `works [--since]` / `fans` / `income` / `profile` / `profile-update`（默认预览，`--confirm` 才提交） / `health` / `comments` / `publish-micro`（支持 `--force-clear`、草稿空文案准确判定、图片步骤等待与失败重试一次） / `publish-article`（发布前健康+重复检查、只提交一次、作品列表核实；`--pack` 支持 meta 图片相对路径/回退扫描）
   （默认复用真实浏览器会话，`--pure-api` 切纯接口）。
-- **公众号 `gzh`**（真实浏览器会话内同源接口取数 + 真实后台编辑器）：`login` / `logout` / `status` / `stats [--days N]` / `fans` / `reads` / `works` / `drafts`（只读检查草稿箱、真实图片数/字数）/ `draft-show` / `draft-delete`（需 `--confirm`，回读确认）/ `profile` / `health` / `income` / `draft`（占位符原位插图、`--cover` 独立封面、`--dry-run`、标题查重、`--idempotency-key`，只存草稿）/ `publish-pic`（同样支持幂等/预检；存草稿 + 管理员扫码确认时截图交用户扫码，绝不自动发表）。
+- **公众号 `gzh`**（真实浏览器会话内同源接口取数 + 真实后台编辑器）：`login` / `logout` / `status` / `stats [--days N]` / `fans` / `reads` / `works` / `drafts`（详情重判 kind、真实图片数/字数/残留占位符）/ `draft-show` / `draft-delete`（需 `--confirm`，回读确认）/ `profile` / `health` / `income` / `draft`（占位符原位插图、`--cover` 独立封面、`--cover-index` 按正文显示顺序、`--dry-run`、标题查重、`--idempotency-key`，只存草稿）/ `publish-pic`（逐张等缩略图加载完、缺图自动清理坏草稿，存草稿 + 管理员扫码确认时截图交用户扫码，绝不自动发表）。
 - **小程序 `miniapp`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `uv` / `users` / `versions` / `review` / `filing` / `income` / `release`。
-- **百家号 `baijiahao`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `works` / `fans` / `income` / `health` / `publish-dynamic` / `publish-article` / `delete`（单条删除，默认预览，`--type` + `--confirm` 才执行）。
+- **百家号 `baijiahao`**（真实浏览器会话内同源接口取数）：`login` / `logout` / `status` / `stats` / `works` / `fans` / `income` / `health` / `publish-dynamic` / `publish-article` / `delete`（单条删除，默认预览，`--type` + `--confirm` 才执行）；超时返回 `TIMEOUT` 不当风控，新账号 `health.credit.scoreStatus:"not_generated"` 有明确说明。
 - **YouTube `youtube`**（默认：浏览器普通登录只读，无需 Google Cloud）：`login` / `logout` / `status` / `stats` / `works` / `profile`
   （`works` 含 Shorts；`profile` 从 Studio + 频道 About 页面取数；`stats.shorts_views` 暂为 `null`）。
   **上传/改资料/旧 OAuth**：`login --oauth`（需自备 OAuth 客户端，`setup` 向导一次）、`upload`（默认不公开、断点续传、幂等）、`profile` 更新（需 `--confirm`）。

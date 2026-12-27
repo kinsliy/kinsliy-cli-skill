@@ -101,8 +101,8 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli toutiao profile-update --description <≤70字简介> [--category <分类名>] [--confirm] [--json]` | 改简介/内容分类（低频，平台限每月次数）：**默认只预览当前值/目标值/剩余修改次数**，加 `--confirm` 才在官方账号设置页点保存；分类名如 生活/美食/情感/职场/三农 |
 | `kinsliy-cli toutiao health [--json]` | 账号健康：信用分/违规记录/低质标记/创作者等级与升级进度/权益/微头条与文章发布限制（只读） |
 | `kinsliy-cli toutiao comments [--json] [--limit 条数] [--offset 偏移]` | 评论列表（只读，不提供自动回复/删除，防风控） |
-| `kinsliy-cli toutiao publish-micro (--text 文案 [--image 图] [--topic 话题] \| --pack 目录) [--ai] [--first] [--dry-run] [--allow-duplicate] [--json]` | 发微头条：文案 + 1 图（可选）+ 话题（自动补 `#话题#`）+ 作品声明（`--ai` 引用AI / `--first` 头条首发）。发布前先查健康（违规/低质/信用分/发布限制，不过就停并报 `RISK_BLOCKED`）和同内容重复（`DUPLICATE`）；真实浏览器填官方发布页，**只点一次「发布」**，用作品列表接口核实到新作品才返回 `verified:true` |
-| `kinsliy-cli toutiao publish-article --title <2~30字> --text <正文> --image 图 --image 图 [--cover 图] [--topic 话题] [--ai] [--first] [--dry-run] [--allow-duplicate] [--json]` | 发图文文章：标题 + 正文（或 `--text-file`）+ 2~3 张配图（官方工具栏图片抽屉上传）+ 单图封面（自动取第一张正文图，`--cover` 把指定图排第一）+ AI声明/首发；发布前健康+同标题重复检查，进页清旧草稿后点一次「预览并发布」进入预览态、再点一次「确认发布」真正提交，按图文作品列表 + 作品管理页（覆盖「审核中」）核实 `verified:true`。`--pack 目录` 可用 `title.txt`/`text.txt`/`images/` |
+| `kinsliy-cli toutiao publish-micro (--text 文案 [--image 图] [--topic 话题] \| --pack 目录) [--ai] [--first] [--dry-run] [--allow-duplicate] [--force-clear] [--json]` | 发微头条：文案 + 1 图（可选）+ 话题（自动补 `#话题#`）+ 作品声明。发布前查健康+同内容重复；真实浏览器填页，**只点一次「发布」**，列表核实。草稿清空按 ProseMirror `data-placeholder` 判断，不再把空编辑器占位文案当旧稿；`--force-clear` 可跳过文字误判但旧图必须 0、后续正文校验仍拦截旧文案。图片上传会等控件/新图+抽屉关闭，失败重试一次 |
+| `kinsliy-cli toutiao publish-article --title <2~30字> --text <正文> --image 图 --image 图 [--cover 图] [--topic 话题] [--ai] [--first] [--dry-run] [--allow-duplicate] [--json]` | 发图文文章：标题+正文（或 `--text-file`）+2~3 图+封面+AI/首发声明；发布前健康+同标题重复；只点一次「预览并发布」再「确认发布」并用列表/作品管理页核实。`--pack 目录` 可用 `title.txt`/`text.txt`/`images/` 或 `meta.json`；meta 图片路径相对 pack 解析，空/无效时回退扫描 `images/` |
 
 头条发布注意：
 - 先 `--dry-run` 验证填写（不提交），再正式发；正式发布只提交一次，不重试。
@@ -122,20 +122,21 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 | `kinsliy-cli gzh fans [--json] [--force]` | 粉丝数（累计关注人数） |
 | `kinsliy-cli gzh reads [--json] [--force]` | 昨日阅读人数（UV） |
 | `kinsliy-cli gzh works [--json] [--jsonl] [--limit 条数]` | 已发表作品：kind（article/pic）/kindLabel、标题、阅读、分享、点赞 likes、在看 wows、朋友圈点赞 momentLikes、评论、发布时间、链接（默认 10 条，最多 20；已删除过滤）；collections 接口未返回固定 null。`--jsonl` 每行一篇 |
-| `kinsliy-cli gzh drafts [--limit 条数] [--type all\|article\|pic] [--id 草稿ID] [--json]` | 只读检查草稿箱：逐张读取详情，返回真实图片数（share_imageinfo）、bodyImageCount、wordCount、段落数、封面、创建/更新时间、check；`check.ok=false` 提示缺图/占位符残留/正文 img 多于入库图。不改草稿 |
+| `kinsliy-cli gzh drafts [--limit 条数] [--type all\|article\|pic] [--id 草稿ID] [--json]` | 只读检查草稿箱：逐张读取详情，返回真实图片数（share_imageinfo）、bodyImageCount、remainingPlaceholders、wordCount、段落数、封面、时间、check。kind 以详情正文重判（0 图坏贴图被平台放进 article 页签也会纠正为 pic，check.ok=false）。不改草稿 |
 | `kinsliy-cli gzh draft-show --id 草稿ID [--json]` | 直接读单张草稿详情，不受最近 20 条限制；返回图片数/正文 img 数/字数/封面/check |
 | `kinsliy-cli gzh draft-delete --id 草稿ID --confirm [--json]` | 删除单张草稿：不加 `--confirm` 只返回确认提示（退出码 2）；加后只提交一次并回读确认 `verified:true`；不要删非测试/非用户明确要求的草稿 |
 | `kinsliy-cli gzh profile [--json]` | 公众号资料：名称/微信号(gh_)/简介/头像 URL/是否认证/粉丝数（包装对齐用） |
 | `kinsliy-cli gzh health [--json]` | 违规记录、警告、原创声明状态，另加 operations：草稿数、今日已发表/更改草稿数、流量主条件与当前粉丝。门槛接口未返回，不猜测差额 |
 | `kinsliy-cli gzh income [--json]` | 流量主状态与收益；未开通时返回未满足条件（实名认证、粉丝数） |
-| `kinsliy-cli gzh draft --title <标题> (--content <正文> \| --content-file <文件>) [--image 图]... [--cover 图 \| --cover-index N] [--author 作者] [--abstract 摘要] [--dry-run] [--idempotency-key key] [--allow-duplicate] [--json]` | 新建图文草稿：正文里 `{{image:1}}` 把第 1 张 `--image` 插在原位置（未引用图仍补文末）；`--cover` 可独立传封面（上传图片库，不必在正文）；`--dry-run` 本地预检不登录；同一 key 重试复用 `draftId`，同 key 不同内容 `IDEMPOTENCY_CONFLICT`；默认按标题查重返回 `DUPLICATE` + 已有 draftId（`--allow-duplicate` 显式放行）；**只存草稿不发表**；保存后回读核验图片数，失败 `DRAFT_IMAGES_MISSING`，error 带 stage/timings/截图 |
-| `kinsliy-cli gzh publish-pic (--image 图)... [--text 短文] [--title 标题] [--wait 秒] [--draft-only] [--dry-run] [--idempotency-key key] [--allow-duplicate] [--json]` | 小绿书贴图：1~20 图+短文（≤1000 字，标题选填）；`--draft-only` 只存草稿；`--idempotency-key` 同 key 重试返回已有 draftId（不重复建）；`--dry-run` 首图 3:4/大小提示（不自动压缩）；默认按标题查重 `DUPLICATE`。保存前等缩略图出现、保存后读详情 `share_imageinfo` 数量，不足 `DRAFT_IMAGES_MISSING`；未要求扫码拦截 `SCAN_NOT_TRIGGERED` |
+| `kinsliy-cli gzh draft --title <标题> (--content <正文> \| --content-file <文件>) [--image 图]... [--cover 图 \| --cover-index N] [--author 作者] [--abstract 摘要] [--dry-run] [--idempotency-key key] [--allow-duplicate] [--json]` | 新建图文草稿：`{{image:1}}` 原位插图（未引用图补文末）、`--cover` 独立封面、`--dry-run` 预检、标题查重、`--idempotency-key` 幂等。`--cover-index` 按**正文显示顺序**（不是 --image 输入顺序）；保存后回读 `remainingPlaceholders`，残留给 `DRAFT_PLACEHOLDER_REMAINING` + token/未替换图片序号，图片不足 `DRAFT_IMAGES_MISSING`，数量够但正文 img 数不符 `DRAFT_IMAGE_COUNT_MISMATCH`；error 带 stage/timings/截图 |
+| `kinsliy-cli gzh publish-pic (--image 图)... [--text 短文] [--title 标题] [--wait 秒] [--draft-only] [--dry-run] [--idempotency-key key] [--allow-duplicate] [--json]` | 小绿书贴图：1~20 图+短文；`--draft-only` 只存草稿、`--dry-run` 预检、幂等/查重同 draft。保存前必须等**每张** `.image-selector__bottom-list-item` 的 loading 消失且背景为真实图片 URL（不是只等数量/HTTP 200）；未就绪 `IMAGE_UPLOAD_FAILED` stage=upload。保存后 `share_imageinfo` 仍缺图会按 upload 报错并自动删除本次刚建坏草稿；未要求扫码拦截 `SCAN_NOT_TRIGGERED` |
 
 `gzh draft` / `gzh publish-pic` 的编辑器加载慢（前端 bundle 8MB+，实测可超 75 秒）：CLI 最长等 150 秒×2 次；
 只是加载超时返回 `EDITOR_LOAD_TIMEOUT` / `EDITOR_LOAD_FAILED`（不是 `RISK_BLOCKED`，不要换模式绕行，稍后再试）。
 保存/核验失败时看 `error.stage`、`timings`、`editorScreenshot`；编辑器会自动保存，失败返回如果带
 `draftId` + `autoSaved:true`，说明平台已经落了一张草稿，先 `gzh drafts --id` 检查/必要时 `draft-delete --id --confirm`，
 不要盲目重跑。`DUPLICATE` 时先读取返回的已有 `draftId`；确认是另一篇才加 `--allow-duplicate`。
+通用错误字段：`error.stage`、`error.screenshot`（或 gzh 的 `editorScreenshot`）和 `error.timings`；失败先看 stage 再判断是否可重试。
 
 ### 微信小程序（miniapp，真实浏览器会话内同源接口取数）
 
@@ -154,12 +155,12 @@ kinsliy-cli doctor                # 确认输出「环境检查：正常」
 |---|---|
 | `kinsliy-cli baijiahao login [--wait 秒] [--json]` | 扫码登录（手机百度 App 扫码并确认） |
 | `kinsliy-cli baijiahao logout [--purge-profile]` | 退出登录 / 删除本机凭据 |
-| `kinsliy-cli baijiahao status [--json]` | 登录状态与百家号昵称 |
+| `kinsliy-cli baijiahao status [--json]` | 登录状态与百家号昵称；接口/页面内 fetch 超时返回 `TIMEOUT`（`riskBlocked:false`，可稍后重试），只有 403/429/安全验证才是 `RISK_BLOCKED` |
 | `kinsliy-cli baijiahao stats [--json] [--force] [--ttl 秒]` | 总览：粉丝数/阅读量/昨日收益/本月收益（当前账号无明细子端，先用首页总览） |
 | `kinsliy-cli baijiahao works [--json] [--limit 条数]` | 近期作品（图文/动态）及状态、阅读、互动数据 |
 | `kinsliy-cli baijiahao fans [--json] [--force]` | 粉丝数 |
 | `kinsliy-cli baijiahao income [--json] [--force]` | 昨日收益 / 本月收益 |
-| `kinsliy-cli baijiahao health [--json]` | 信用分/警告/权益 + 发布前健康检查（账号状态、近期作品审核异常） |
+| `kinsliy-cli baijiahao health [--json]` | 信用分/警告/权益 + 发布前健康检查。新账号信用分页面显示「暂无信用分记录」时返回 `credit.score=null, scoreStatus:"not_generated"` 并明确说明「不是 0 分，账号正常且无违规不影响发布」 |
 | `kinsliy-cli baijiahao publish-dynamic --content <文案> --image <图> [--topic 话题]... [--ai-declare] [--dry-run] [--json]` | 发动态：文案 + 1~9 图 + 话题（未传时自动从 `#话题#` 解析）+ AI 创作声明；发布前健康检查、只提交一次、发布后核实 |
 | `kinsliy-cli baijiahao publish-article --title <标题≤20字> --content <正文> --image <图>... [--cover 图] [--abstract 摘要] [--topic 话题]... [--category ID] [--ai-declare] [--draft] [--dry-run] [--json]` | 发文章：标题 ≤20 字 + 正文（纯文本/HTML/`--content-file`）+ 2~3 图 + 封面（默认首图）；`--draft` 只存草稿；发布前健康检查、只提交一次、发布后核实 |
 | `kinsliy-cli baijiahao delete <作品ID> --type article\|dynamic --confirm [--json]` | 单条删除：`article` = 图文/文章/草稿，`dynamic` = 动态；默认只预览（`CONFIRM_REQUIRED` 退出码 2），加 `--confirm` 才调用对应删除接口；只提交一次不自动重试，之后查作品列表核实（`deleted/verified/listed_before/listed_after`）。`verified=false` 不要立刻重跑删除，先到后台确认 |
