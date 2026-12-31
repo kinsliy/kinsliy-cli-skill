@@ -196,6 +196,14 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 
 只读：不发文、不点赞、不关注；风控/验证码页停下报 RISK_BLOCKED 不绕过。已纳入 `status --all`。
 
+### 队列/收益/合规（0.2.8 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli toutiao queue add --pack <目录>` / `queue list` / `queue publish-next [--dry-run]` / `queue remove --id <id>` | 头条微头条待发队列：add 校验+防重，publish-next 只发最旧一条，失败标记不重试 |
+| `kinsliy-cli income --all [--platforms toutiao,gzh,youtube] [--json]` | 各平台收益/指标串行汇总，单平台失败不中断，未返回金额 null 不编造 |
+| `kinsliy-cli pack validate --strict` | 合规预检：荐股理财/政治敏感/医疗功效/引流词命中默认 warning，--strict 升 error |
+
 ### 热榜（hot，0.2.7 起，只读聚合）
 
 | 命令 | 说明 |
