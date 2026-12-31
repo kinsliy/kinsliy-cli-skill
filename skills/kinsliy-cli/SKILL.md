@@ -184,6 +184,18 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 `stats.shorts_views=null`（不是 0）；`profile.defaultLanguage=null`、`country` 为页面显示的本地化名称；Studio 页面接口变化可能失效。
 官方 OAuth 仍然局限：频道主名称与头像无可改 API（`UNSUPPORTED`），须去 YouTube Studio 手动修改；自 2026-11-02 起未审计 API 项目上传的视频不再强制锁私密。
 
+### 知乎（zhihu，只读，0.2.5 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli zhihu login [--wait 秒] [--json]` | 知乎 App 扫码登录（截图交用户扫），成功保存 profiles/zhihu 会话 |
+| `kinsliy-cli zhihu logout [--purge-profile] [--json]` / `status [--json]` | 登出 / 登录状态与账号名（未登录退出码 4） |
+| `kinsliy-cli zhihu stats [--json]` | 粉丝/关注/回答/文章/获赞，缺失字段 null+warning 不编造 |
+| `kinsliy-cli zhihu works [--limit 条] [--json]` | 自己的回答+文章列表（标题/链接/时间/赞同数） |
+| `kinsliy-cli zhihu search <关键词> [--limit 条] [--json]` | 搜索问题/回答/文章（标题/摘要/链接/作者/赞同数，source 标注 api/dom） |
+
+只读：不发文、不点赞、不关注；风控/验证码页停下报 RISK_BLOCKED 不绕过。已纳入 `status --all`。
+
 ### 全平台巡检与图片（0.2.3 起）
 
 | 命令 | 说明 |
