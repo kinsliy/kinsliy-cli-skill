@@ -184,6 +184,18 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 `stats.shorts_views=null`（不是 0）；`profile.defaultLanguage=null`、`country` 为页面显示的本地化名称；Studio 页面接口变化可能失效。
 官方 OAuth 仍然局限：频道主名称与头像无可改 API（`UNSUPPORTED`），须去 YouTube Studio 手动修改；自 2026-11-02 起未审计 API 项目上传的视频不再强制锁私密。
 
+### 卡片图（card，本地离线渲染，不登录不联网）
+
+> 0.2.1 之后的新命令（feat/card-render 分支），装到含 card 的版本后可用；先跑 `kinsliy-cli card --help` 确认。
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli card render --spec <json文件> --out <目录> [--json]` | 按 spec 逐张渲染 900x1200 JPG 卡片图（小绿书/贴图用），输出 `card-1.jpg`、`card-2.jpg`…，同名幂等覆盖 |
+
+spec 格式：`{theme:{c1,c2}, footer, cards:[{kicker,title,big,body}]}`；`c1/c2` 支持 `"#rrggbb"`/`"#rgb"` 十六进制字符串或 `[r,g,b]` 数组；`kicker/title/big/body` 为字符串（支持 `\n`，big/body 可为空但不能缺字段）。样式固定：渐变底色+装饰圆、白字大标题、白色圆角信息面板、大数字、页码 `n/N`、底部 footer，字体 NotoSansCJK。
+成功 `--json`：`{ok:true,command:"card.render",data:{files:[{path,width,height,size}],count}}`。
+错误：spec 缺字段/格式不对退出码 2（`USAGE`，指出字段）；字体缺失/浏览器不可用/文本溢出退出码 1（`CARD_RENDER_FAILED`，溢出指出第几张与字段，绝不静默截断、不输出截断图）。渲染后仍须人工/AI 看图核验无错字无溢出再用于发布。
+
 ### 通用命令
 
 | 命令 | 作用 |
