@@ -196,6 +196,14 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 
 只读：不发文、不点赞、不关注；风控/验证码页停下报 RISK_BLOCKED 不绕过。已纳入 `status --all`。
 
+### 评论/追踪/分析（0.2.9-0.2.10 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli comments inbox [--platforms toutiao,youtube,gzh,baijiahao] [--limit 条] [--json]` | 评论只读汇总；头条可用，YouTube 需 force-ssl 授权范围，公众号/百家号接口待侦察（supported:false） |
+| `kinsliy-cli watch add --platform zhihu --keyword <词>` / `watch list` / `watch run` / `watch remove --id <id>` | 竞品/选题追踪：知乎搜索与热榜过滤，只报新增条目 |
+| `kinsliy-cli stats analyze [--ledger <文件>] [--json]` | stats 台账离线分析：各平台指标首末差值/最大值/样本数 |
+
 ### 队列/收益/合规（0.2.8 起）
 
 | 命令 | 说明 |
