@@ -186,7 +186,7 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 
 ### 卡片图（card，本地离线渲染，不登录不联网）
 
-> 0.2.1 之后的新命令（feat/card-render 分支），装到含 card 的版本后可用；先跑 `kinsliy-cli card --help` 确认。
+> 0.2.2 起可用；旧版本先 `npm i -g kinsliy-cli@latest` 更新。
 
 | 命令 | 说明 |
 | --- | --- |
