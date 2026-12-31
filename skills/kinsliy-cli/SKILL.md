@@ -196,6 +196,15 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 
 只读：不发文、不点赞、不关注；风控/验证码页停下报 RISK_BLOCKED 不绕过。已纳入 `status --all`。
 
+### 运营效率（0.2.6 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli pack validate --pack <目录> [--type gzh-article\|gzh-pic\|toutiao-micro\|toutiao-article] [--json]` | 离线校验内容包（标题/正文/图片数量格式大小/`{{image:N}}` 占位符/封面）；有 error 级 issue 退出码 2（`PACK_INVALID`），仅 warning 退出码 0 |
+| `kinsliy-cli gzh draft-pack --pack <目录> [--dry-run] [--json]` | 内容包一键存公众号草稿（只存草稿绝不发表，复用查重/幂等/回读核验）；`--dry-run` 只校验不登录不保存 |
+| `kinsliy-cli gzh drafts verify [--limit 条] [--json]` | 批量核验草稿箱（图片数/封面/占位符残留），逐篇报告坏草稿，只读不删除 |
+| `kinsliy-cli stats snapshot [--out <ledger.jsonl>] [--platforms toutiao,gzh] [--json]` | 串行采集各平台 stats 追加一行台账（默认数据目录 `stats-ledger.jsonl`），单平台失败不中断；有失败退出码 1 但台账照写 |
+
 ### 全平台巡检与图片（0.2.3 起）
 
 | 命令 | 说明 |
