@@ -184,6 +184,14 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 `stats.shorts_views=null`（不是 0）；`profile.defaultLanguage=null`、`country` 为页面显示的本地化名称；Studio 页面接口变化可能失效。
 官方 OAuth 仍然局限：频道主名称与头像无可改 API（`UNSUPPORTED`），须去 YouTube Studio 手动修改；自 2026-11-02 起未审计 API 项目上传的视频不再强制锁私密。
 
+### 全平台巡检与图片（0.2.3 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli status --all [--platforms toutiao,gzh] [--json]` | 一次汇总五平台登录状态：`data.platforms[]` 每项 `{id,ok,loggedIn,account?,error?}` + `summary{total,loggedIn,needLogin,errors}`；任一需登录退出码 4 但仍输出全部，纯错误 1，全正常 0。定时任务开工先跑这个 |
+| `kinsliy-cli image cover --in <图> --out <图> --ratio 2.35:1\|1:1\|3:4\|16:9 [--width px] [--json]` | 本地离线中心裁剪封面图，输出 JPG，`data:{path,width,height,size}` |
+| `kinsliy-cli image compress --in <图> --out <图> --max-kb <n> [--json]` | 本地离线压缩到不超过 n KB（降质量/缩尺寸），压不到退出码 1 并说明最小可达大小 |
+
 ### 卡片图（card，本地离线渲染，不登录不联网）
 
 > 0.2.2 起可用；旧版本先 `npm i -g kinsliy-cli@latest` 更新。
