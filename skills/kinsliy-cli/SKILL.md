@@ -196,6 +196,12 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 
 只读：不发文、不点赞、不关注；风控/验证码页停下报 RISK_BLOCKED 不绕过。已纳入 `status --all`。
 
+### 热榜（hot，0.2.7 起，只读聚合）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli hot [--boards toutiao,zhihu,weibo,baidu,douyin,wechat] [--limit 条] [--no-cache] [--json]` | 今日热榜（tophub.today）六榜聚合，默认每榜 20 条，10 分钟本地缓存；单榜失败不中断（退出码 1），未知榜退出码 2。选题用，发布前仍须过滤敏感话题 |
+
 ### 运营效率（0.2.6 起）
 
 | 命令 | 说明 |
