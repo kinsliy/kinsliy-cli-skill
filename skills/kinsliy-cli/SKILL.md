@@ -196,6 +196,14 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 
 只读：不发文、不点赞、不关注；风控/验证码页停下报 RISK_BLOCKED 不绕过。已纳入 `status --all`。
 
+### 公众号评论/标题/发表（0.2.11-0.2.12 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli gzh comments [--limit 条] [--json]` | 公众号留言只读（comments inbox 已含 gzh） |
+| `kinsliy-cli titles analyze [--platform gzh] [--json]` | 标题结构与发布时间分析 |
+| `kinsliy-cli gzh publish --draft-id <id> --yes-auto` | 自动发表（默认不用；平台强制管理员扫码，扫码等待+核验+幂等） |
+
 ### 评论/追踪/分析（0.2.9-0.2.10 起）
 
 | 命令 | 说明 |
