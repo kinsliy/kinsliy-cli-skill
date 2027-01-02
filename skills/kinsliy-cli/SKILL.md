@@ -205,6 +205,17 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 | `kinsliy-cli x status [--check] [--json]` | oEmbed 可用性/API 是否已配置（只报布尔）/成本说明 |
 
 只走官方接口：不登录、不抓 x.com 页面、不用镜像站/Nitter/他人登录态；429/403 立即停报 RISK_BLOCKED。token 永不打印/落盘。另 0.2.13 起：`stats best-time` 最佳发布时间、`topics keywords --titles <文件>` 标题词频/长尾词。
+### 抖音创作者中心（douyin，只读先行，0.2.15 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli douyin login [--wait 秒] [--json]` | 打开 creator.douyin.com 截图二维码等扫码（同手机号多账号时选目标账号），成功保存 profiles/douyin 会话 |
+| `kinsliy-cli douyin logout [--purge-profile] [--json]` / `status [--json]` | 登出 / 登录状态、accountName 昵称与 douyinId 抖音号（识别不到 null+warning 不猜，未登录退出码 4） |
+| `kinsliy-cli douyin stats [--json]` | 粉丝/关注/作品数/总获赞，缺失 null+warning |
+| `kinsliy-cli douyin works [--limit 条] [--json]` | 历史作品列表（id/标题/时间/播放/点赞/评论/分享/链接，默认10最多50） |
+| `kinsliy-cli douyin publish-video|publish-pic [--json]` | 预留：返回 NOT_IMPLEMENTED，只读阶段不上传不发布 |
+
+只读：不发布、不点赞、不关注。接口为候选路径防御式解析，登录实测后校准；风控/验证码停下报 RISK_BLOCKED 不重试。已纳入 `status --all` 与 platforms。
 
 ### 公众号评论/标题/发表（0.2.11-0.2.12 起）
 
