@@ -1,6 +1,6 @@
 ---
 name: kinsliy-cli
-description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序 / 百家号 / YouTube）。当用户要登录头条号/公众号/小程序/百家号/YouTube、查看账号状态/数据/作品/粉丝/收益、头条健康/资料/资料修改/评论/发布微头条与图文文章、公众号草稿/小绿书贴图（管理员扫码确认，只存草稿不自动发）、百家号健康检查与发布动态/文章、YouTube 浏览器普通登录只读/视频列表/视频上传（仅 --oauth，默认不公开、断点续传、不重复上传）/频道资料查询更新，或需要给 kinsliy-cli 新增平台（含“看网站接口新增 CLI”的完整流程，配合 web-api-recon skill）、新增命令时使用。扫码或浏览器登录一次，之后全是终端命令。
+description: 用 kinsliy-cli 命令行操作平台账号（今日头条 / 微信公众号 / 微信小程序 / 百家号 / YouTube / 微信表情开放平台）。当用户要登录头条号/公众号/小程序/百家号/YouTube、查看账号状态/数据/作品/粉丝/收益、头条健康/资料/资料修改/评论/发布微头条与图文文章、公众号草稿/小绿书贴图（管理员扫码确认，只存草稿不自动发）、百家号健康检查与发布动态/文章、YouTube 浏览器普通登录只读/视频列表/视频上传（仅 --oauth，默认不公开、断点续传、不重复上传）/频道资料查询更新，或需要给 kinsliy-cli 新增平台（含“看网站接口新增 CLI”的完整流程，配合 web-api-recon skill）、新增命令时使用。扫码或浏览器登录一次，之后全是终端命令。
 ---
 
 # kinsliy-cli 使用说明（给 AI 看的）
@@ -217,6 +217,18 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 | `kinsliy-cli douyin publish-video|publish-pic [--json]` | 预留：返回 NOT_IMPLEMENTED，只读阶段不上传不发布 |
 
 只读：不发布、不点赞、不关注。接口为候选路径防御式解析，登录实测后校准；风控/验证码停下报 RISK_BLOCKED 不重试。已纳入 `status --all` 与 platforms。
+
+### 微信表情开放平台（sticker，0.2.17 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli sticker login [--timeout 秒] [--json]` | sticker.weixin.qq.com 扫码登录，保存 profiles/sticker 会话（二维码截图交用户扫） |
+| `kinsliy-cli sticker logout [--purge-profile] [--json]` / `status [--json]` | 登出 / 登录状态、艺术家名称与审核状态、赞赏/付费开通状态（未登录退出码 4） |
+| `kinsliy-cli sticker works [--json]` / `stats [--json]` | 作品列表（专辑 ID/名称/状态/下载/发送/赞赏）/ 汇总；付费结算待付费开通后核对（null+warning） |
+| `kinsliy-cli sticker upload --pack <目录> [--dry-run] [--draft] [--json]` | 成品包本地校验（pack.json+主图/缩略图/周边图规格）；非 dry-run 真实填投稿表单保存草稿，幂等防同名重复，默认不提交审核 |
+| `kinsliy-cli sticker submit --album <ID或名称> --yes [--json]` | 提交专辑审核（必须显式 --yes，只提交一次，回读作品状态核验） |
+
+实名/绑卡/提现等本人环节返回 NEED_MANUAL（退出码 6）交用户。主图上传走平台 uploadmedia，频率贴近真人；遇风控/限流停下报告不盲目重试。艺术家资料未完整时赞赏无法开启（投稿不阻塞）。
 
 ### 公众号评论/标题/发表（0.2.11-0.2.12 起）
 
