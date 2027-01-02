@@ -202,9 +202,10 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 | --- | --- |
 | `kinsliy-cli x post <帖子链接> [--json]` | 官方 oEmbed 解析单帖（免费无需认证；长文帖只返回 t.co 链接） |
 | `kinsliy-cli x search <关键词> [--limit 10] [--json]` | 官方 API v2 recent search；需环境变量 `X_BEARER_TOKEN`（开发者账号+预付 credits，约 $0.005/帖，无免费档）；无 token 退出码 4 NEED_CONFIG 并给成本预估 |
-| `kinsliy-cli x status [--check] [--json]` | oEmbed 可用性/API 是否已配置（只报布尔）/成本说明 |
+| `kinsliy-cli x search <关键词> --free [--limit 5] [--json]` | 免费后端（0.2.16 起，不需 token）：FxEmbed/You.com/Exa/Tavily 搜索索引并行+FxEmbed 补正文，去重输出 source/legs/warnings；全腿失败退出码1 FREE_SEARCH_UNAVAILABLE；`X_FREE_LEGS` 关腿。免费腿常被上游限流（429/503），如实报 legs 不重试 |
+| `kinsliy-cli x status [--check] [--json]` | oEmbed 可用性/API 是否已配置（只报布尔）/成本与免费搜索说明 |
 
-只走官方接口：不登录、不抓 x.com 页面、不用镜像站/Nitter/他人登录态；429/403 立即停报 RISK_BLOCKED。token 永不打印/落盘。另 0.2.13 起：`stats best-time` 最佳发布时间、`topics keywords --titles <文件>` 标题词频/长尾词。
+不登录、不抓 x.com 页面、不用镜像站/Nitter/他人登录态；429/403 立即停报 RISK_BLOCKED。token 永不打印/落盘。另 0.2.13 起：`stats best-time` 最佳发布时间、`topics keywords --titles <文件>` 标题词频/长尾词。
 ### 抖音创作者中心（douyin，只读先行，0.2.15 起）
 
 | 命令 | 说明 |
