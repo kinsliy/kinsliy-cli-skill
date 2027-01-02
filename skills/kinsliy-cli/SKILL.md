@@ -196,6 +196,16 @@ YouTube 默认浏览器只读模式的边界：`upload` 与 `profile` 更新不�
 
 只读：不发文、不点赞、不关注；风控/验证码页停下报 RISK_BLOCKED 不绕过。已纳入 `status --all`。
 
+### X / Twitter（x，只读，0.2.14 起）
+
+| 命令 | 说明 |
+| --- | --- |
+| `kinsliy-cli x post <帖子链接> [--json]` | 官方 oEmbed 解析单帖（免费无需认证；长文帖只返回 t.co 链接） |
+| `kinsliy-cli x search <关键词> [--limit 10] [--json]` | 官方 API v2 recent search；需环境变量 `X_BEARER_TOKEN`（开发者账号+预付 credits，约 $0.005/帖，无免费档）；无 token 退出码 4 NEED_CONFIG 并给成本预估 |
+| `kinsliy-cli x status [--check] [--json]` | oEmbed 可用性/API 是否已配置（只报布尔）/成本说明 |
+
+只走官方接口：不登录、不抓 x.com 页面、不用镜像站/Nitter/他人登录态；429/403 立即停报 RISK_BLOCKED。token 永不打印/落盘。另 0.2.13 起：`stats best-time` 最佳发布时间、`topics keywords --titles <文件>` 标题词频/长尾词。
+
 ### 公众号评论/标题/发表（0.2.11-0.2.12 起）
 
 | 命令 | 说明 |
